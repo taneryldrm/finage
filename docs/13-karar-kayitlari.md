@@ -85,6 +85,8 @@
 | D-70 | **Fiş OCR:** iOS'ta Apple Vision, Android'de ML Kit — yerel `modules/finage-ocr` modülü. ML Kit iOS kütüphanesi Apple Silicon simülatörünü desteklemediği için | C | Tanıma tamamen cihazda |
 | D-71 | **Yedek dosyası:** SQLCipher `sqlcipher_export` ile kurtarma kodundan türetilen anahtarla şifrelenmiş kopya; ilk sürümde paylaşım menüsüyle iCloud Drive / Google Drive'a kaydedilir, otomatik bulut yüklemesi sonraki sürümde | C | 06 §3.1 ile uyumlu |
 | D-72 | **RevenueCat** iOS pod'u (PurchasesHybridCommon 20.4.0) henüz yayında olmadığından geçici olarak çıkarıldı; Premium ekranları hazır, satın alma uyumlu sürümle bağlanacak | C | G8 öncesi kapanmalı |
+| D-73 | **Sunucu (`apps/web`):** Next.js 16 App Router + AI SDK 7 + Upstash Redis. Demo modeli `gemini-3.5-flash` (`AI_MODEL` ile değişir). Cihaz doğrulama (App Attest / Play Integrity) gelene kadar istekler anonim kurulum kimliği (`x-finage-install`) + hız sınırı + kota ile korunur; plan bilgisi istemciden alınmaz, RevenueCat webhook'u yazana kadar herkes ücretsiz plandadır | C | 06 §2.2, 05 §8 |
+| D-74 | **Fiyat kaynakları (uygulanan):** Döviz TCMB (yedek: ECB / Frankfurter) · altın ve gümüş gold-api.com (ons × USD/TRY; çeyrek/yarım/tam/cumhuriyet 22 ayar standart gramajla) · kripto CoinGecko. TEFAS ve BIST için onaylı ücretsiz kaynak yok → elle fiyat (D-31'i daraltır). Günlük cron 18:30 TR | C | ⚠️ Kullanım koşulları yayın öncesi kontrol (O-09, O-10) |
 
 ### 2.4 AI
 | # | Karar | Kaynak | Gerekçe |

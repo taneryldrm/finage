@@ -1,6 +1,6 @@
 import { gte, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { useRef, useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
@@ -17,7 +17,7 @@ import { fonts, type, useTheme } from '@/theme';
 export default function ShareCard() {
   const { colors } = useTheme();
   const d = useDb();
-  const ref = useRef<View>(null);
+  const ref = useRef<ComponentRef<typeof View>>(null);
   const [hide, setHide] = useState(false);
   const now = new Date();
   const { data } = useLiveQuery(
@@ -25,7 +25,7 @@ export default function ShareCard() {
   );
   const total = Math.round((data[0]?.t ?? 0) / 100).toLocaleString('tr-TR');
   const share = async () => {
-    const uri = await captureRef(ref, { format: 'png', quality: 1 });
+    const uri = await captureRef(ref as never, { format: 'png', quality: 1 });
     await Share.share({ url: uri, message: 'Finage ile biriktiriyorum.' });
   };
   return (

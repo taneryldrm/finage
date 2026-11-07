@@ -12,6 +12,8 @@ import { useDb } from '@/db/provider';
 import * as schema from '@/db/schema';
 import { seedIfEmpty } from '@/db/seed';
 import { fonts, type, useTheme } from '@/theme';
+import { api } from '@/lib/api';
+import { resetInstallId } from '@/lib/install-id';
 
 const CLOUD = Platform.OS === 'ios' ? 'iCloud' : 'Google Drive';
 const POINTS = [
@@ -27,11 +29,15 @@ export default function Erase() {
   const d = useDb();
   const [confirm, setConfirm] = useState('');
   const erase = async () => {
+    // Shared debt links are the only data on the server (docs/10 §5.5) — revoke them first, best effort.
+    const shared = await d.select({ id: schema.debts.shareLinkId }).from(schema.debts);
+    await Promise.all(shared.filter((x) => x.id).map((x) => api('/debt-links/revoke', { id: x.id }).catch(() => {})));
     const tables = Object.values(schema).filter((t) => typeof t === 'object' && t && 'getSQL' in (t as object));
     await d.transaction(async (tx) => {
       for (const t of tables) await tx.delete(t as typeof schema.transactions);
     });
     await SecureStore.deleteItemAsync('finage.recovery.code');
+    await resetInstallId();
     await seedIfEmpty(d);
     router.dismissAll();
     router.replace('/onboarding/welcome');

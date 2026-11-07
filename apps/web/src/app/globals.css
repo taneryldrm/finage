@@ -1,0 +1,110 @@
+/* Mirrors the Figma "Finage" variable collection (Açık / Koyu) — same values as apps/mobile/src/theme/colors.ts */
+:root {
+  --canvas: #f9f9ff;
+  --surface: #ffffff;
+  --track: #dfe5eb;
+  --border-subtle: #e2e8f8;
+  --text-primary: #111217;
+  --text-secondary: #5e5e64;
+  --text-inverse: #ffffff;
+  --brand: #ef233c;
+  --brand-strong: #bb0026;
+  --income: #059669;
+  --logo-text: #111217;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --canvas: #0e0f12;
+    --surface: #18191e;
+    --track: #2a2c33;
+    --border-subtle: #25272e;
+    --text-primary: #f2f3f5;
+    --text-secondary: #9a9ca6;
+    --text-inverse: #111217;
+    --brand-strong: #ff5a6e;
+    --income: #34d399;
+    --logo-text: #ffffff;
+    --shadow: none;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--canvas); color: var(--text-primary); }
+body {
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+a { color: inherit; }
+
+/* Text styles (Figma) */
+.t-hero { font-weight: 600; font-size: 34px; letter-spacing: -0.68px; }
+.t-cents { font-weight: 600; font-size: 20px; letter-spacing: -0.2px; color: var(--text-secondary); }
+.t-row { font-weight: 400; font-size: 14px; }
+.t-row-strong { font-weight: 600; font-size: 14px; }
+.t-note { font-weight: 500; font-size: 12px; letter-spacing: 0.12px; }
+.t-meta { font-weight: 500; font-size: 11px; letter-spacing: 0.22px; }
+.t-group { font-weight: 500; font-size: 11px; letter-spacing: 0.55px; text-transform: uppercase; }
+.t-title { font-weight: 600; font-size: 17px; letter-spacing: -0.2px; }
+.muted { color: var(--text-secondary); }
+
+/* Page column: the Figma frames are 390 wide */
+.page {
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  padding: 40px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+.card {
+  width: 100%;
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.amount { display: flex; align-items: baseline; }
+.divider { width: 100%; height: 1px; background: var(--border-subtle); }
+.stores { display: flex; gap: 10px; }
+.store {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: var(--text-primary);
+  color: var(--text-inverse);
+  text-decoration: none;
+}
+.store[aria-disabled='true'] { opacity: 0.55; pointer-events: none; }
+
+/* Long-form pages (legal, help) */
+.doc { width: 100%; max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
+.doc header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+.doc h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.4px; margin-bottom: 6px; }
+.doc h2 { font-size: 17px; font-weight: 600; margin: 28px 0 8px; }
+.doc p, .doc li { font-size: 15px; line-height: 1.6; color: var(--text-primary); }
+.doc p + p { margin-top: 10px; }
+.doc ul { padding-left: 20px; margin-top: 6px; }
+.doc li + li { margin-top: 4px; }
+.doc table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+.doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+.doc th { font-weight: 600; color: var(--text-secondary); font-size: 12px; }
+.doc .lead { color: var(--text-secondary); font-size: 13px; }
+.doc .box { background: var(--surface); border-radius: 12px; box-shadow: var(--shadow); padding: 16px; margin-top: 12px; }
+.doc .wide { overflow-x: auto; }
+.doc footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border-subtle); display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text-secondary); }
+.doc footer a { text-decoration: none; }
+.doc footer a:hover { text-decoration: underline; }
