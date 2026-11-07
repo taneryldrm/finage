@@ -1,0 +1,63 @@
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { Poppins_600SemiBold } from '@expo-google-fonts/poppins';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { LockGate } from '@/components/lock-gate';
+import { StateScreen } from '@/components/state-screen';
+import { PrimaryButton } from '@/components/primary-button';
+import { DatabaseProvider } from '@/db/provider';
+import { QaDriver } from '@/dev/qa-driver';
+import { QA_NONCE, QA_ROUTE } from '@/dev/route';
+
+const QA_KEY = `${QA_ROUTE}#${QA_NONCE}`;
+import { ThemeProvider, useTheme } from '@/theme';
+
+SplashScreen.preventAutoHideAsync();
+
+function RootStack() {
+  const { colors, scheme } = useTheme();
+  return (
+    <>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
+        <Stack.Screen name="ai-off" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
+      </Stack>
+      <LockGate />
+      {__DEV__ ? <QaDriver key={QA_KEY} /> : null}
+    </>
+  );
+}
+
+export default function RootLayout() {
+  const [loaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Poppins_600SemiBold });
+
+  useEffect(() => {
+    if (loaded) SplashScreen.hideAsync();
+  }, [loaded]);
+
+  if (!loaded) return null;
+
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <DatabaseProvider>
+          <RootStack />
+        </DatabaseProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+/** SYS-03 — Genel hata (route-level error boundary). */
+export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
+  return (
+    <StateScreen icon="uyari" title="Bir şeyler ters gitti" body="Verilerin güvende; sadece bu ekran yüklenemedi.">
+      <PrimaryButton label="Tekrar dene" onPress={retry} />
+    </StateScreen>
+  );
+}

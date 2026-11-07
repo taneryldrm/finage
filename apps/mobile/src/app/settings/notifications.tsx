@@ -1,0 +1,42 @@
+import { Text, View } from 'react-native';
+
+import { Card } from '@/components/group';
+import { Divider } from '@/components/divider';
+import { MenuRow } from '@/components/menu-row';
+import { Page } from '@/components/page';
+import { SwitchRow } from '@/components/switch';
+import { TopBar } from '@/components/top-bar';
+import { useSetting } from '@/features/settings/use-setting';
+import { type, useTheme } from '@/theme';
+
+/** SET-03 — Bildirimler. Notifications are scheduled locally (docs/06). */
+export default function NotificationsSettings() {
+  const { colors } = useTheme();
+  const [n, setN] = useSetting('notifications');
+  const rows: [keyof typeof n, string, string][] = [
+    ['weekly', 'Haftalık özet', 'Pazartesi 09:00'],
+    ['daily', 'Günlük hatırlatma', "O gün kayıt yoksa 21:00'de"],
+    ['limits', 'Limit uyarıları', "%80 ve %100'de"],
+    ['cardDue', 'Kart son ödeme', '2 gün önce'],
+    ['subs', 'Abonelik yenileme', '2 gün önce'],
+    ['recurring', 'Tekrarlayan ve taksit', 'Vade günü'],
+    ['debts', 'Borç vadesi', '1 gün önce'],
+  ];
+  return (
+    <Page>
+      <TopBar title="Bildirimler" />
+      <Card>
+        {rows.map(([k, title, sub], i) => (
+          <View key={k}>
+            {i > 0 && <Divider />}
+            <SwitchRow title={title} subtitle={sub} value={n[k] as boolean} onChange={(v) => setN({ ...n, [k]: v })} />
+          </View>
+        ))}
+      </Card>
+      <Card>
+        <MenuRow icon="zil" title="Sessiz saatler" value={`${n.quiet[0]} – ${n.quiet[1]}`} chevron={false} />
+      </Card>
+      <Text style={[type.meta, { color: colors.textSecondary }]}>Bildirimler telefonunda hazırlanır; verin hiçbir sunucuya gönderilmez.</Text>
+    </Page>
+  );
+}

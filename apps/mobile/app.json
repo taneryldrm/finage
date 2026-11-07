@@ -1,0 +1,87 @@
+{
+  "expo": {
+    "name": "Finage",
+    "slug": "finage",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "finage",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.finage.app",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.finage.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#111217",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F9F9FF",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 72,
+          "dark": {
+            "backgroundColor": "#0E0F12",
+            "image": "./assets/images/splash-icon.png"
+          }
+        }
+      ],
+      "expo-font",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      "expo-localization",
+      [
+        "expo-notifications",
+        {
+          "color": "#EF233C"
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Finage kilidini açmak için Face ID kullanır."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Borç/alacak eklerken kişiyi rehberden seçebilmen için. Rehberin Finage dışına çıkmaz."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Fişini taramak için kamerayı kullanır. Fotoğraf saklanmaz.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Galeriden fiş seçebilmen için."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["FinageOcrModule"] },
+  "android": { "modules": ["expo.modules.finageocr.FinageOcrModule"] }
+}

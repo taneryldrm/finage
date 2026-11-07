@@ -1,0 +1,61 @@
+import { router } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
+import { useState } from 'react';
+import { Platform, Text, View } from 'react-native';
+
+import { Icon } from '@/components/icon';
+import { Page } from '@/components/page';
+import { SecondaryButton } from '@/components/secondary-button';
+import { TextField } from '@/components/text-field';
+import { TopBar } from '@/components/top-bar';
+import { useDb } from '@/db/provider';
+import * as schema from '@/db/schema';
+import { seedIfEmpty } from '@/db/seed';
+import { fonts, type, useTheme } from '@/theme';
+
+const CLOUD = Platform.OS === 'ios' ? 'iCloud' : 'Google Drive';
+const POINTS = [
+  'Bu telefondaki tüm kayıtlar, cüzdanlar, varlıklar ve hedefler',
+  `${CLOUD}'daki Finage yedekleri`,
+  'Paylaştığın borç linkleri',
+  `Premium aboneliğin iptal edilmez; ${Platform.OS === 'ios' ? "App Store'dan" : "Google Play'den"} yönetebilirsin`,
+];
+
+/** SET-09 — Tüm verileri sil. */
+export default function Erase() {
+  const { colors } = useTheme();
+  const d = useDb();
+  const [confirm, setConfirm] = useState('');
+  const erase = async () => {
+    const tables = Object.values(schema).filter((t) => typeof t === 'object' && t && 'getSQL' in (t as object));
+    await d.transaction(async (tx) => {
+      for (const t of tables) await tx.delete(t as typeof schema.transactions);
+    });
+    await SecureStore.deleteItemAsync('finage.recovery.code');
+    await seedIfEmpty(d);
+    router.dismissAll();
+    router.replace('/onboarding/welcome');
+  };
+  return (
+    <Page>
+      <TopBar title="Tüm verileri sil" />
+      <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="uyari" size={26} />
+      </View>
+      <Text style={{ fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.2, color: colors.textPrimary }}>Bu işlem geri alınamaz</Text>
+      <View style={{ gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.surface }}>
+        {POINTS.map((p) => (
+          <View key={p} style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.textPrimary, marginTop: 6 }} />
+            <Text style={[type.note, { flex: 1, color: colors.textPrimary }]}>{p}</Text>
+          </View>
+        ))}
+      </View>
+      <TextField label="Onaylamak için SİL yaz" value={confirm} onChangeText={setConfirm} autoCapitalize="characters" placeholder="SİL" />
+      <View style={{ height: 160 }} />
+      <View style={{ flexDirection: 'row', opacity: confirm.trim().toLocaleUpperCase('tr-TR') === 'SİL' ? 1 : 0.4 }}>
+        <SecondaryButton label="Kalıcı olarak sil" tone="danger" onPress={confirm.trim().toLocaleUpperCase('tr-TR') === 'SİL' ? erase : undefined} />
+      </View>
+    </Page>
+  );
+}

@@ -1,0 +1,12 @@
+{
+  "name": "finage",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "mobile": "pnpm --filter mobile start",
+    "ios": "pnpm --filter mobile ios",
+    "android": "pnpm --filter mobile android",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint"
+  }
+}
