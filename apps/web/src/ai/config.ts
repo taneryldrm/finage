@@ -3,9 +3,9 @@ import { gateway } from 'ai';
 /**
  * Task → model routing (docs/05 §2.2) through Vercel AI Gateway (D-75).
  * Auth: OIDC on Vercel deployments (no key); locally `vercel env pull` or AI_GATEWAY_API_KEY.
- * Demo stage: Gemini Flash. Production plan: 'anthropic/claude-haiku-5.5' — one env change (AI_MODEL).
+ * Demo stage: Gemini 2.5 Flash (the only Gemini on free AI Gateway credits). Production plan: 'anthropic/claude-haiku-5.5' — one env change (AI_MODEL).
  */
-export const DEFAULT_MODEL = process.env.AI_MODEL || 'google/gemini-3.5-flash';
+export const DEFAULT_MODEL = process.env.AI_MODEL || 'google/gemini-2.5-flash';
 
 export const PROMPT_VERSION = 'v1';
 
