@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/google": "^4.0.113",
     "@upstash/redis": "^1.41.0",
     "ai": "^7.0.164",
     "next": "16.4.5",
