@@ -7,3 +7,7 @@ web-build/
 .env*.local
 .turbo/
 .vercel
+
+# Gradle cache / build output of native modules
+**/android/.gradle/
+apps/mobile/modules/*/android/build/
