@@ -69,7 +69,7 @@
         "expo-camera",
         {
           "cameraPermission": "Fişini taramak için kamerayı kullanır. Fotoğraf saklanmaz.",
-          "recordAudioAndroid": false
+          "recordAudioAndroid": false, "microphonePermission": false, "barcodeScannerEnabled": false
         }
       ],
       [

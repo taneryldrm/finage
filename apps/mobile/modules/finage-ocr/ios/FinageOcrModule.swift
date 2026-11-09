@@ -14,22 +14,22 @@ public class FinageOcrModule: Module {
       let request = VNRecognizeTextRequest { req, err in
         if let err = err { promise.reject("E_OCR", err.localizedDescription); return }
         let obs = (req.results as? [VNRecognizedTextObservation]) ?? []
-        // Sort top-to-bottom, then left-to-right, and merge observations that sit on the same line.
-        let sorted = obs.sorted { a, b in
-          abs(a.boundingBox.midY - b.boundingBox.midY) < 0.01 ? a.boundingBox.minX < b.boundingBox.minX : a.boundingBox.midY > b.boundingBox.midY
-        }
-        var lines: [String] = []
-        var lastY: CGFloat = -1
+        // Same as Android: rebuild physical rows. Observations whose vertical centres are within half a line height
+        // of the row's first item belong to that row (label column + price column), ordered left to right.
+        // Vision uses a bottom-left origin, so top-to-bottom is descending midY.
+        let sorted = obs.sorted { $0.boundingBox.midY > $1.boundingBox.midY }
+        var rows: [[VNRecognizedTextObservation]] = []
         for o in sorted {
-          guard let t = o.topCandidates(1).first?.string else { continue }
-          if lastY >= 0 && abs(o.boundingBox.midY - lastY) < 0.01, let prev = lines.popLast() {
-            lines.append(prev + "  " + t)
+          if let ref = rows.last?.first, abs(o.boundingBox.midY - ref.boundingBox.midY) < max(o.boundingBox.height, ref.boundingBox.height) / 2 {
+            rows[rows.count - 1].append(o)
           } else {
-            lines.append(t)
+            rows.append([o])
           }
-          lastY = o.boundingBox.midY
         }
-        promise.resolve(lines.joined(separator: "\n"))
+        let text = rows.map { row in
+          row.sorted { $0.boundingBox.minX < $1.boundingBox.minX }.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "  ")
+        }.joined(separator: "\n")
+        promise.resolve(text)
       }
       request.recognitionLevel = .accurate
       request.usesLanguageCorrection = false

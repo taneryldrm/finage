@@ -3,6 +3,7 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import * as Notifications from 'expo-notifications';
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { create } from 'zustand';
 import { AppState, Platform } from 'react-native';
 
 import { useDb } from '@/db/provider';
@@ -20,6 +21,15 @@ Notifications.setNotificationHandler({
 const WEEKLY_ID = 'weekly-summary';
 const RESCHEDULE_DEBOUNCE_MS = 1500;
 
+/** Bumped when the OS permission changes (granted from Settings), so the queue is rebuilt without waiting for data changes. */
+export const useNotifPermission = create<{ version: number; bump: () => void }>((set) => ({ version: 0, bump: () => set((s) => ({ version: s.version + 1 })) }));
+
+export async function notificationPermission(): Promise<'granted' | 'undetermined' | 'denied'> {
+  const p = await Notifications.getPermissionsAsync();
+  if (p.granted || p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL) return 'granted';
+  return p.canAskAgain ? 'undetermined' : 'denied';
+}
+
 async function granted() {
   const p = await Notifications.getPermissionsAsync();
   return p.granted || p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
@@ -33,6 +43,7 @@ export function NotificationScheduler() {
   const d = useDb();
   const [prefs] = useSetting('notifications');
   const [fired, setFired] = useSetting('notif_fired');
+  const permVersion = useNotifPermission((x) => x.version);
   const upcoming = useUpcoming(30);
   const { list: limits, key: periodKey } = useLimits();
   const [day, setDay] = useState(() => toLocalDate(new Date()));
@@ -92,7 +103,7 @@ export function NotificationScheduler() {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [signature, permVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Limit alerts fire right when a threshold is crossed (usually just after the user saves an expense).
   const alerts = prefs.limits ? limitAlerts(limits, periodKey, fired) : [];
