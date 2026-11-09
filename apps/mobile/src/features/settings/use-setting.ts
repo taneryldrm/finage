@@ -13,6 +13,10 @@ export const SETTING_DEFAULTS = {
   app_lock: { on: false, method: 'biometric' as 'biometric' | 'pin', blurInBackground: true },
   backup: { auto: true, lastAt: null as string | null, lastSize: null as number | null, recoveryConfirmed: false },
   privacy: { ai: true, analytics: true, crash: true },
+  /** Limit alerts already shown: `${limitId}:${80|100}` → periodKey. */
+  notif_fired: {} as Record<string, string>,
+  /** Coach lens ratings: `${categoryKey}:${periodFrom}` → 1 (useful) / -1 (not useful). */
+  lens_feedback: {} as Record<string, number>,
 };
 type Key = keyof typeof SETTING_DEFAULTS;
 

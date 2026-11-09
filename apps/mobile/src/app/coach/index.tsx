@@ -44,7 +44,9 @@ export default function Coach() {
   const live = buildWeeklyDigest(txs, weekStart(new Date())).filter((c) => c.key !== 'total');
   const s = saved[0];
   const detail = [s?.subs ? `${s.subs} abonelik iptali` : null, s?.buys ? `${s.buys} vazgeçilen alım` : null].filter(Boolean).join(' · ');
-  const dismiss = (id: string) => d.update(insights).set({ status: 'dismissed' }).where(and(eq(insights.id, id)));
+  const dismiss = async (id: string) => {
+    await d.update(insights).set({ status: 'dismissed' }).where(and(eq(insights.id, id)));
+  };
   const go = (href: string) => () => router.push(href as Href);
 
   return (
@@ -73,7 +75,7 @@ export default function Coach() {
             <SuggestionCard
               key={c.key}
               text={c.body}
-              onPress={go(c.key.startsWith('anomaly') ? `/coach/lens?category=${c.key.split(':')[1]}` : '/coach/weekly')}
+              onPress={go('/coach/weekly')}
               primary={c.action ? { label: 'Limit koy', onPress: go(c.action.href) } : undefined}
             />
           ))}

@@ -13,8 +13,9 @@ export function BarChart({ title, bars, height = 120, format }: { title: string;
       <Text style={[type.meta, { color: colors.textSecondary }]}>{title}</Text>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         {bars.map((b, i) => (
-          <View key={i} style={{ alignItems: 'center', gap: 6, width: 36 }}>
-            <Text style={[type.meta, { color: b.current ? colors.textPrimary : colors.textSecondary }]} numberOfLines={1}>
+          <View key={i} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+            {/* Flexible column + shrink-to-fit so values like "18.800" are never cut to "18.8...". */}
+            <Text style={[type.meta, { color: b.current ? colors.textPrimary : colors.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {format(b.value)}
             </Text>
             <View style={{ width: 36, height: Math.max(4, (b.value / max) * height), borderRadius: 4, backgroundColor: b.current ? colors.textPrimary : colors.track }} />

@@ -8,7 +8,7 @@ import { OptionRow } from '@/components/option-row';
 import { PrimaryButton } from '@/components/primary-button';
 import { Screen } from '@/components/screen';
 import { useToast } from '@/components/toast';
-import { PRICES, usePremium } from '@/features/premium/store';
+import { PRICES, usePremium, yearlyOffer } from '@/features/premium/store';
 import { legalUrls } from '@/lib/config';
 import { fonts, type, useTheme } from '@/theme';
 
@@ -43,12 +43,12 @@ export default function Premium() {
       </View>
       <View style={{ flex: 1 }} />
       <View style={{ gap: 8 }}>
-        <OptionRow title="Yıllık" subtitle={`ayda ${PRICES.yearlyMonthly} · 7 gün ücretsiz`} value={PRICES.yearly} selected={plan === 'yearly'} onPress={() => setPlan('yearly')} />
+        <OptionRow title="Yıllık" subtitle={yearlyOffer().subtitle} value={yearlyOffer().value} selected={plan === 'yearly'} onPress={() => setPlan('yearly')} />
         <OptionRow title="Aylık" value={PRICES.monthly} selected={plan === 'monthly'} onPress={() => setPlan('monthly')} />
       </View>
       <PrimaryButton label={plan === 'yearly' ? '7 gün ücretsiz dene' : 'Abone ol'} onPress={buy} disabled={premium.plan !== 'free'} />
       <Text style={[type.meta, { color: colors.textSecondary, textAlign: 'center' }]}>
-        {plan === 'yearly' ? `Deneme bitince yıllık ${PRICES.yearly} otomatik yenilenir. İstediğin zaman iptal edebilirsin.` : `Her ay ${PRICES.monthly} otomatik yenilenir. İstediğin zaman iptal edebilirsin.`}
+        {plan === 'yearly' ? yearlyOffer().legal : `Her ay ${PRICES.monthly} otomatik yenilenir. İstediğin zaman iptal edebilirsin.`}
       </Text>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>
         <Pressable hitSlop={8} onPress={buy}>

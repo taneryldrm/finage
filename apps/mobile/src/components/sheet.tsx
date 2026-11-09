@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type, useTheme } from '@/theme';
@@ -21,7 +21,7 @@ export function Sheet({ title, children, top, gap = 14, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const close = onClose ?? (() => router.back());
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Pressable accessibilityLabel="Kapat" onPress={close} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(17,18,23,0.4)' }} />
       <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
         <View

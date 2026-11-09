@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Text, View } from 'react-native';
 
 import { Card } from '@/components/group';
 import { Divider } from '@/components/divider';
@@ -20,7 +20,7 @@ export default function Buy() {
   const { colors } = useTheme();
   const b = useBuyDraft();
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Page
         footer={
           <View style={{ gap: 12 }}>

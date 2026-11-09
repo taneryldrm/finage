@@ -7,7 +7,7 @@ import { Page } from '@/components/page';
 import { TextAction } from '@/components/text-action';
 import { TopBar } from '@/components/top-bar';
 import { formatMoney } from '@/domain/money';
-import { MONTHS } from '@/domain/period';
+
 import { WALLET_GROUP_LABEL, WALLET_TYPE_LABEL, dayMonth, nextDayOfMonth, type WalletType } from '@/domain/wallets';
 import { useWalletsWithBalance } from '@/features/wallets/queries';
 import { useTheme } from '@/theme';
@@ -21,12 +21,11 @@ export default function Wallets() {
   const { colors } = useTheme();
   const ws = useWalletsWithBalance();
   const total = ws.reduce((s, w) => s + w.balance, 0);
-  const now = new Date();
 
   return (
     <Page>
       <TopBar title="Cüzdanlar" right={<TextAction label="Ekle" onPress={() => router.push('/wallets/new')} />} />
-      <Hero value={total} label={`${MONTHS[now.getMonth()]} ${now.getFullYear()}`} strong="Toplam bakiye" sub="Kart borçları düşülmüş" />
+      <Hero value={total} label="Bugün" strong="Toplam bakiye" sub="Kart borçları düşülmüş" />
       {ORDER.map((t) => {
         const items = ws.filter((w) => w.type === t);
         if (!items.length) return null;
@@ -43,7 +42,9 @@ export default function Wallets() {
                   meta={card && w.dueDay ? `Son ödeme ${dayMonth(nextDayOfMonth(w.dueDay))}` : WALLET_TYPE_LABEL[w.type]}
                   metaColor={card && w.dueDay ? colors.brandStrong : undefined}
                   value={lira(w.balance)}
-                  subValue={card && w.creditLimitMinor ? `Kalan limit ${lira(w.creditLimitMinor + w.balance)}` : undefined}
+                  // Cash or a bank account can't really be below zero: flag it so a missing income/transfer gets fixed.
+                  subValue={card && w.creditLimitMinor ? `Kalan limit ${lira(w.creditLimitMinor + w.balance + w.pending)}` : !card && w.balance < 0 ? 'Eksi bakiye · kontrol et' : undefined}
+                  subValueColor={!card && w.balance < 0 ? colors.brandStrong : undefined}
                   onPress={() => router.push({ pathname: '/wallets/[id]', params: { id: w.id } })}
                 />
               );

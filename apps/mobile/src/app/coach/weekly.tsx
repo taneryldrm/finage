@@ -19,7 +19,9 @@ export default function Weekly() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const txs = useTxLite();
-  const week = weekStart(new Date());
+  // The digest (Monday 09:00 notification) summarizes the last completed week, not the one that just started.
+  const now = new Date();
+  const week = weekStart(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
   const cards = useMemo(() => buildWeeklyDigest(txs, week), [txs, week]);
   const [i, setI] = useState(0);
   const card = cards[Math.min(i, cards.length - 1)];

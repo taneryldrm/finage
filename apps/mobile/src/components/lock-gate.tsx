@@ -8,6 +8,7 @@ import { type, useTheme } from '@/theme';
 import { Icon } from './icon';
 import { Logo } from './logo';
 import { PrimaryButton } from './primary-button';
+import { biometricLabel } from '@/lib/biometric';
 
 const RELOCK_AFTER_MS = 30_000;
 
@@ -19,7 +20,7 @@ export function LockGate() {
   const [locked, setLocked] = useState(true);
   const [cover, setCover] = useState(false);
   const leftAt = useRef<number | null>(null);
-  const [method, setMethod] = useState('Face ID');
+  const [method, setMethod] = useState('Biyometrik');
 
   const unlock = async () => {
     const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Finage kilidini aç', cancelLabel: 'Vazgeç' });
@@ -27,7 +28,7 @@ export function LockGate() {
   };
 
   useEffect(() => {
-    LocalAuthentication.supportedAuthenticationTypesAsync().then((t) => setMethod(t.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION) ? 'Face ID' : 'parmak izi'));
+    biometricLabel().then(setMethod);
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') {
         setCover(false);

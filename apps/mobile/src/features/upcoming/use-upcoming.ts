@@ -2,13 +2,14 @@ import { and, eq, gte, isNull, lte } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
 import { useDb } from '@/db/provider';
-import { categories, debts, installmentPlans, recurringRules, subscriptions, transactions } from '@/db/schema';
+import { categories, installmentPlans, recurringRules, subscriptions, transactions } from '@/db/schema';
 import { addDaysLocal, toLocalDate } from '@/domain/period';
 import { advance, type RecurringTemplate } from '@/domain/recurring';
 import { nextRenewal } from '@/domain/subscriptions';
 import { nextDayOfMonth } from '@/domain/wallets';
-import { qtyToMinor } from '@/features/debts/queries';
+import { useDebts } from '@/features/debts/queries';
 import { useWalletsWithBalance } from '@/features/wallets/queries';
+import { ablative, dative } from '@/domain/tr';
 
 export type Upcoming = {
   key: string;
@@ -41,7 +42,8 @@ export function useUpcoming(days = 30): Upcoming[] {
       .where(and(isNull(transactions.deletedAt), gte(transactions.localDate, addDaysLocal(today, 1)), lte(transactions.localDate, until))),
     [today, until],
   );
-  const { data: ds } = useLiveQuery(d.select().from(debts).where(and(isNull(debts.deletedAt), eq(debts.status, 'open'))));
+  // Remaining (after partial payments), not the original amount.
+  const ds = useDebts().filter((x) => x.status === 'open' && x.remainingMinor > 0);
   const catName = (id: string | null) => cats.find((c) => c.id === id)?.name ?? 'Diğer';
   const out: Upcoming[] = [];
 
@@ -95,10 +97,10 @@ export function useUpcoming(days = 30): Upcoming[] {
       key: `d:${x.id}`,
       kind: 'debt',
       type: x.direction === 'lent' ? 'income' : 'expense',
-      title: x.direction === 'lent' ? `${x.counterpartyName}'ten alacak` : `${x.counterpartyName}'ye borç`,
+      title: x.direction === 'lent' ? `${ablative(x.counterpartyName)} alacak` : `${dative(x.counterpartyName)} borç`,
       category: x.direction === 'lent' ? 'Alacak' : 'Borç',
       date: x.dueDate,
-      amount: qtyToMinor(x.amountQty),
+      amount: x.remainingMinor,
       walletId: null,
       meta: x.direction === 'lent' ? 'Bekliyor' : 'Vade',
       href: `/debts/${x.id}`,

@@ -9,9 +9,9 @@ import { Segmented } from '@/components/segmented';
 import { TextAction } from '@/components/text-action';
 import { TopBar } from '@/components/top-bar';
 import { formatMoney } from '@/domain/money';
-import { MONTHS, daysBetween, fromLocalDate } from '@/domain/period';
+import { daysBetween, fromLocalDate } from '@/domain/period';
 import { dueLabel } from '@/features/debts/labels';
-import { useDebts, type DebtView } from '@/features/debts/queries';
+import { qtyToMinor, useDebts, type DebtView } from '@/features/debts/queries';
 import { useTheme } from '@/theme';
 
 type Filter = 'all' | 'lent' | 'borrowed';
@@ -21,7 +21,9 @@ const lira = (k: number) => formatMoney(k, { cents: false });
 export default function Debts() {
   const { colors } = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
-  const open = useDebts().filter((x) => x.status === 'open' && x.remainingMinor > 0);
+  const all = useDebts();
+  const open = all.filter((x) => x.status === 'open' && x.remainingMinor > 0);
+  const closed = all.filter((x) => x.status !== 'open' || x.remainingMinor <= 0);
   const lent = open.filter((x) => x.direction === 'lent');
   const borrowed = open.filter((x) => x.direction === 'borrowed');
   const sum = (l: DebtView[]) => l.reduce((s, x) => s + x.remainingMinor, 0);
@@ -35,9 +37,9 @@ export default function Debts() {
         key={x.id}
         icon="kisi"
         title={x.counterpartyName}
-        meta={dueLabel(x.dueDate)}
-        metaColor={soon ? colors.brandStrong : undefined}
-        value={lira(x.remainingMinor)}
+        meta={x.status !== 'open' || x.remainingMinor <= 0 ? 'Kapandı' : dueLabel(x.dueDate)}
+        metaColor={soon && x.status === 'open' ? colors.brandStrong : undefined}
+        value={lira(x.status !== 'open' || x.remainingMinor <= 0 ? qtyToMinor(x.amountQty) : x.remainingMinor)}
         valueColor={x.direction === 'lent' ? colors.income : undefined}
         subValue={x.direction === 'lent' ? 'Alacak' : 'Borç'}
         onPress={() => router.push({ pathname: '/debts/[id]', params: { id: x.id } })}
@@ -52,7 +54,7 @@ export default function Debts() {
         value={net}
         sign={net > 0 ? 'income' : net < 0 ? 'expense' : 'none'}
         color={net > 0 ? colors.income : undefined}
-        label={`${MONTHS[now.getMonth()]} ${now.getFullYear()}`}
+        label="Bugün"
         strong={net >= 0 ? 'Net alacak' : 'Net borç'}
         sub={`Alacak ${lira(sum(lent))} · Borç ${lira(sum(borrowed))}`}
       />
@@ -67,6 +69,11 @@ export default function Debts() {
       />
       {filter !== 'borrowed' && lent.length ? <Group title="Alacaklarım" count={lira(sum(lent))}>{lent.map(row)}</Group> : null}
       {filter !== 'lent' && borrowed.length ? <Group title="Borçlarım" count={lira(sum(borrowed))}>{borrowed.map(row)}</Group> : null}
+      {closed.filter((x) => filter === 'all' || x.direction === filter).length ? (
+        <Group title="Kapananlar" count={String(closed.filter((x) => filter === 'all' || x.direction === filter).length)}>
+          {closed.filter((x) => filter === 'all' || x.direction === filter).map(row)}
+        </Group>
+      ) : null}
     </Page>
   );
 }

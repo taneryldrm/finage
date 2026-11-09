@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Hero } from '@/components/hero';
+import { Chip } from '@/components/chip';
 import { Divider } from '@/components/divider';
 import { Page } from '@/components/page';
 import { Segmented } from '@/components/segmented';
 import { TopBar } from '@/components/top-bar';
 import { inflationLens } from '@/domain/insights';
-import { MONTHS, toLocalDate } from '@/domain/period';
+import { MONTHS, MONTHS_SHORT, toLocalDate } from '@/domain/period';
 import { useRangeTx } from '@/features/reports/queries';
 import { type, useTheme } from '@/theme';
 
@@ -17,7 +18,10 @@ const lira = (k: number) => `${k < 0 ? '−' : ''}${Math.abs(Math.round(k / 100)
 export default function Compare() {
   const { colors } = useTheme();
   const [tab, setTab] = useState<'a' | 'b' | 'diff'>('diff');
-  const now = new Date();
+  const today = new Date();
+  // Month pair: B = chosen month (default last full month), A = the month before it.
+  const [back, setBack] = useState(1);
+  const now = new Date(today.getFullYear(), today.getMonth() - back + 1, 1);
   const y = now.getFullYear();
   const m = now.getMonth();
   const aFrom = toLocalDate(new Date(y, m - 2, 1));
@@ -40,8 +44,13 @@ export default function Compare() {
   const totA = lite.filter((t) => t.type === 'expense' && t.localDate < bFrom).reduce((s, t) => s + t.amount, 0);
   const totB = lite.filter((t) => t.type === 'expense' && t.localDate >= bFrom).reduce((s, t) => s + t.amount, 0);
   const pct = totA ? Math.round(((totB - totA) / totA) * 100) : 0;
+  const monthCats = (which: 'a' | 'b') => {
+    const rowsM = lite.filter((t) => t.type === 'expense' && (which === 'a' ? t.localDate < bFrom : t.localDate >= bFrom));
+    const map = new Map<string, number>();
+    for (const t of rowsM) map.set(t.categoryName ?? 'Diğer', (map.get(t.categoryName ?? 'Diğer') ?? 0) + t.amount);
+    return [...map.entries()].map(([name, s]) => ({ name, s })).sort((x, z) => z.s - x.s);
+  };
   const priceShare = rows.reduce((s, x) => s + x.r.priceEffect, 0);
-  const inc = Math.max(1, totB - totA);
 
   return (
     <Page>
@@ -55,6 +64,12 @@ export default function Compare() {
         value={tab}
         onChange={setTab}
       />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {[1, 2, 3, 4, 5].map((k) => {
+          const d = new Date(today.getFullYear(), today.getMonth() - k, 1);
+          return <Chip key={k} label={`${MONTHS_SHORT[(d.getMonth() + 11) % 12]} → ${MONTHS_SHORT[d.getMonth()]}`} selected={back === k} onPress={() => setBack(k)} />;
+        })}
+      </View>
       {tab === 'diff' ? (
         <View style={{ alignItems: 'center', gap: 6, paddingBottom: 4 }}>
           <Text style={[type.heroAmount, { color: colors.textPrimary }]}>{`${pct >= 0 ? '+' : '−'}%${Math.abs(pct)}`}</Text>
@@ -63,12 +78,27 @@ export default function Compare() {
           </Text>
           <Text style={[type.note, { color: colors.textSecondary }]}>
             {lira(totB - totA)}
-            {totB > totA ? ` · bunun %${Math.min(100, Math.round((priceShare / inc) * 100))}'ü fiyat artışı` : ''}
+            {totB !== totA ? ` · fiyat etkisi ${priceShare >= 0 ? '+' : ''}${lira(priceShare)}, miktar etkisi ${totB - totA - priceShare >= 0 ? '+' : ''}${lira(totB - totA - priceShare)}` : ''}
           </Text>
         </View>
       ) : (
         <Hero value={tab === 'a' ? totA : totB} label={tab === 'a' ? a : b} strong="Toplam gider" />
       )}
+      {tab !== 'diff' ? (
+        <View style={{ borderRadius: 12, backgroundColor: colors.surface, overflow: 'hidden' }}>
+          {monthCats(tab).map((c, i) => (
+            <View key={c.name}>
+              {i > 0 && <Divider />}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 16 }}>
+                <Text style={[type.rowTitle, { color: colors.textPrimary }]}>{c.name}</Text>
+                <Text style={[type.rowAmount, { color: colors.textPrimary }]}>{lira(c.s)}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {tab === 'diff' ? (
+        <>
       <View style={{ flexDirection: 'row', gap: 16 }}>
         {[
           { c: colors.warning, l: 'Fiyat artışı' },
@@ -111,6 +141,8 @@ export default function Compare() {
       <Text style={[type.meta, { color: colors.textSecondary }]}>
         Fiyat etkisi: aynı mağaza ve kategorideki ortalama sepet değişimi. Miktar etkisi: ziyaret ve alışveriş sayısındaki değişim.
       </Text>
+        </>
+      ) : null}
     </Page>
   );
 }

@@ -13,7 +13,7 @@ import { useToast } from '@/components/toast';
 import { TopBar } from '@/components/top-bar';
 import { dateTimeLabel } from '@/features/transactions/labels';
 import { useSetting } from '@/features/settings/use-setting';
-import { createBackupFile } from '@/platform/backup';
+import { createBackupFile, pruneBackups } from '@/platform/backup';
 import { type, useTheme } from '@/theme';
 
 const CLOUD = Platform.OS === 'ios' ? 'iCloud' : 'Google Drive';
@@ -27,6 +27,7 @@ export default function Backup() {
     setBusy(true);
     try {
       const file = await createBackupFile();
+      pruneBackups(3);
       await setB({ ...b, lastAt: new Date().toISOString(), lastSize: file.size ?? null });
       await Share.share({ url: file.uri });
     } catch {
@@ -44,12 +45,12 @@ export default function Backup() {
         </View>
         <Text style={[type.rowAmount, { color: colors.textPrimary }]}>{b.lastAt ? `Son yedek: ${dateTimeLabel(new Date(b.lastAt))}` : 'Henüz yedek yok'}</Text>
         <Text style={[type.note, { color: colors.textSecondary }]}>
-          {CLOUD}
+          Bu telefonda + {CLOUD} (cihaz yedeği)
           {b.lastSize ? ` · ${(b.lastSize / 1048576).toFixed(1).replace('.', ',')} MB` : ''} · şifreli
         </Text>
       </View>
       <Card>
-        <SwitchRow title="Otomatik yedekleme" subtitle="Her gün, uygulama kapanırken" value={b.auto} onChange={(auto) => setB({ ...b, auto })} />
+        <SwitchRow title="Otomatik yedekleme" subtitle="Her gün, uygulamadan çıkarken" value={b.auto} onChange={(auto) => setB({ ...b, auto })} />
       </Card>
       <Card>
         <MenuRow icon="kilit" title="Kurtarma kodu" value={b.recoveryConfirmed ? 'Kaydedildi' : 'Kaydet'} onPress={() => router.push('/settings/recovery')} />
@@ -58,7 +59,7 @@ export default function Backup() {
       </Card>
       <PrimaryButton label={busy ? 'Yedekleniyor…' : 'Şimdi yedekle'} onPress={backup} disabled={busy} />
       <Text style={[type.meta, { color: colors.textSecondary }]}>
-        Yedeğin senin {CLOUD} hesabında, cihazında oluşturulan bir anahtarla şifrelenir. Finage içeriğini göremez.
+        Yedek, kurtarma kodunla şifrelenip bu telefonda saklanır; telefonun {CLOUD} yedeği açıksa oraya da taşınır. &quot;Şimdi yedekle&quot; ile dosyayı istediğin yere (Drive, Dosyalar) ayrıca kaydedebilirsin. Finage içeriğini göremez.
       </Text>
     </Page>
   );

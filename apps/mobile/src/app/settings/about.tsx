@@ -8,10 +8,10 @@ import { Logo } from '@/components/logo';
 import { MenuRow } from '@/components/menu-row';
 import { Page } from '@/components/page';
 import { TopBar } from '@/components/top-bar';
-import { legalUrls, WEB_BASE_URL } from '@/lib/config';
+import { SUPPORT_EMAIL, WEB_BASE_URL, legalUrls } from '@/lib/config';
 import { type, useTheme } from '@/theme';
 
-const SUPPORT = 'destek@finage.com';
+const SUPPORT = SUPPORT_EMAIL;
 
 /** SET-10 — Hakkında ve yasal. */
 export default function About() {

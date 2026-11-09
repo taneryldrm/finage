@@ -2,7 +2,7 @@ import { asc } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -15,6 +15,8 @@ import { chatMessages, profile } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { router } from 'expo-router';
 import { answerLocally, type Answer } from '@/domain/ask';
+import { askAi } from '@/features/ask/ai-ask';
+import { AI_FAILURE_TEXT } from '@/lib/ai';
 import { useTxLite } from '@/features/coach/use-tx-lite';
 import { uuidv7 } from '@/lib/id';
 import { fonts, type, useTheme } from '@/theme';
@@ -29,6 +31,7 @@ export default function Ask() {
   const txs = useTxLite();
   const { q } = useLocalSearchParams<{ q?: string }>();
   const [text, setText] = useState('');
+  const [thinking, setThinking] = useState(false);
   const scroll = useRef<{ scrollToEnd: () => void } | null>(null);
   const { data: msgs } = useLiveQuery(d.select().from(chatMessages).orderBy(asc(chatMessages.createdAt)));
 
@@ -38,13 +41,27 @@ export default function Ask() {
     setText('');
     await d.insert(chatMessages).values({ id: uuidv7(), role: 'user', content: { text: qq } });
     const a = answerLocally(qq, txs);
-    if (!a) {
-      const [me] = await d.select({ ai: profile.aiConsent }).from(profile).where(eq(profile.id, 'me'));
-      if (!me?.ai) router.push('/ai-off');
+    if (a) {
+      await d.insert(chatMessages).values({ id: uuidv7(), role: 'assistant', content: { ...a, local: true } satisfies Content });
+      return;
     }
-    const content: Content = a
-      ? { ...a, local: true }
-      : { text: 'Bu soruyu yanıtlamak için yapay zekâ gerekiyor. AI bağlantısı kurulunca burada cevaplayacağım; şimdilik harcama, kategori ve mağaza sorularını telefonunda yanıtlayabilirim.' };
+    const [me] = await d.select({ ai: profile.aiConsent }).from(profile).where(eq(profile.id, 'me'));
+    if (!me?.ai) {
+      // Ask for consent first; the question stays in the thread so it can be asked again right after.
+      router.push('/ai-off');
+      return;
+    }
+    setThinking(true);
+    // Only previous AI turns give useful context; local template answers (and their questions) just confuse the model.
+    const history = msgs
+      .filter((m, i) => !(m.content as Content).local && !(m.role === 'user' && (msgs[i + 1]?.content as Content | undefined)?.local))
+      .slice(-4)
+      .map((m) => ({ role: m.role as 'user' | 'assistant', text: String((m.content as Content).text ?? '').slice(0, 1500) }));
+    const r = await askAi(d, qq, history);
+    setThinking(false);
+    const content: Content = r.ok
+      ? { text: r.text }
+      : { text: r.reason === 'quota' ? "Bu ayki Finage'a Sor hakkın doldu. Harcama, kategori ve mağaza sorularını yine telefonunda yanıtlayabilirim." : `${AI_FAILURE_TEXT[r.reason]} Harcama, kategori ve mağaza sorularını telefonunda yanıtlayabilirim.` };
     await d.insert(chatMessages).values({ id: uuidv7(), role: 'assistant', content });
   };
 
@@ -59,9 +76,9 @@ export default function Ask() {
   const max = (c?: Answer['chart']) => Math.max(1, ...(c?.bars.map((b) => b.value) ?? [1]));
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.canvas }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.canvas }} behavior="padding">
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16 }}>
-        <TopBar title="Finage'a Sor" right={msgs.length ? <TextAction label="Temizle" onPress={() => d.delete(chatMessages)} /> : undefined} />
+        <TopBar title="Finage'a Sor" right={msgs.length ? <TextAction label="Temizle" onPress={async () => { await d.delete(chatMessages); }} /> : undefined} />
       </View>
       <ScrollView ref={scroll as never} onContentSizeChange={() => scroll.current?.scrollToEnd()} contentContainerStyle={{ padding: 16, gap: 12 }}>
         {msgs.length ? <Text style={[type.meta, { color: colors.textSecondary }]}>Bugün</Text> : null}
@@ -88,6 +105,7 @@ export default function Ask() {
             </View>
           );
         })}
+        {thinking ? <Text style={[type.note, { color: colors.textSecondary }]}>Finage düşünüyor…</Text> : null}
       </ScrollView>
       <View style={{ paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16), gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingLeft: 16, paddingRight: 10, borderRadius: 12, backgroundColor: colors.surface }}>
@@ -98,6 +116,7 @@ export default function Ask() {
             placeholder="Harcamaların hakkında bir şey sor…"
             placeholderTextColor={colors.textSecondary}
             selectionColor={colors.brand}
+            autoFocus={!q}
             returnKeyType="send"
             onSubmitEditing={() => ask(text)}
             style={{ flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.textPrimary, padding: 0 }}

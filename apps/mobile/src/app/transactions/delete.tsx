@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Divider } from '@/components/divider';
 import { useToast } from '@/components/toast';
 import { useDb } from '@/db/provider';
-import { installmentPlans, transactions } from '@/db/schema';
+import { categories, installmentPlans, transactions } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
 import { fonts, type, useTheme } from '@/theme';
 
@@ -17,11 +17,12 @@ export default function DeleteInstallment() {
   const insets = useSafeAreaInsets();
   const d = useDb();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [info, setInfo] = useState<{ tx: typeof transactions.$inferSelect; plan: typeof installmentPlans.$inferSelect } | null>(null);
+  const [info, setInfo] = useState<{ tx: typeof transactions.$inferSelect; plan: typeof installmentPlans.$inferSelect; cat: string | null } | null>(null);
   useEffect(() => {
-    d.select({ tx: transactions, plan: installmentPlans })
+    d.select({ tx: transactions, plan: installmentPlans, cat: categories.name })
       .from(transactions)
       .innerJoin(installmentPlans, eq(installmentPlans.id, transactions.installmentPlanId))
+      .leftJoin(categories, eq(categories.id, transactions.categoryId))
       .where(eq(transactions.id, id))
       .then(([r]) => r && setInfo(r));
   }, [d, id]);
@@ -50,7 +51,7 @@ export default function DeleteInstallment() {
         <View style={{ paddingVertical: 14, paddingHorizontal: 16, gap: 4, alignItems: 'center' }}>
           <Text style={[type.rowAmount, { color: colors.textPrimary }]}>Taksitli işlemi sil</Text>
           <Text style={[type.meta, { color: colors.textSecondary }]}>
-            {info.plan.merchantNormalized ?? 'İşlem'} · {info.plan.count} taksit · {formatMoney(info.plan.totalMinor)}
+            {info.plan.merchantNormalized ?? info.cat ?? 'Taksitli işlem'} · {info.plan.count} taksit · {formatMoney(info.plan.totalMinor)}
           </Text>
         </View>
         <Divider />

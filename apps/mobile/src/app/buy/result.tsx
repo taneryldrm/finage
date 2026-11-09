@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
@@ -20,6 +21,8 @@ import { toLocalDate } from '@/domain/period';
 import { useBuyDraft } from '@/features/buy/store';
 import { useGoals } from '@/features/goals/queries';
 import { usePeriodData } from '@/features/home/use-period-data';
+import { resolveWallet } from '@/features/transactions/service';
+import { useDraft } from '@/features/transactions/draft';
 import { uuidv7 } from '@/lib/id';
 import { type, useTheme } from '@/theme';
 
@@ -43,6 +46,14 @@ export default function BuyResult() {
     daysLeft: p.daysLeft,
   });
 
+  const [hideTip, setHideTip] = useState(false);
+  const alternatives = [
+    <ListRow key="w" icon="tekrar" title="48 saat bekle" meta="Dürtüsel alımların çoğu 2 günde unutulur" />,
+    <ListRow key="s" icon="kart" title="İkinci el" meta="Benzer ürün" value={`~${lira(a.secondHand)}`} />,
+    // Already paying in installments: offering "3 taksit" again is noise.
+    ...(b.installments && b.installments > 1 ? [] : [<ListRow key="t" icon="kart" title="3 taksit" meta="Gelecek 3 ay" value={`${lira(a.threeInstallments)}/ay`} />]),
+  ];
+
   const decide = async (decision: 'bought' | 'skipped' | 'later') => {
     const id = uuidv7();
     await d.insert(buyDecisions).values({
@@ -59,7 +70,16 @@ export default function BuyResult() {
       await d.insert(savingsEvents).values({ id: uuidv7(), source: 'buy_skipped', refId: id, amountMinor: price, localDate: toLocalDate(new Date()) });
       useToast.getState().show(`Vazgeçtin · ${lira(price)} tasarrufa eklendi`);
     }
+    const item = b.item.trim();
+    const installments = b.installments;
     b.set({ item: '', price: '', installments: null });
+    if (decision === 'bought') {
+      // "Aldım" → record the purchase right away, prefilled (amount, store, installments).
+      const wallet = await resolveWallet(d, '');
+      useDraft.getState().reset({ kind: 'expense', amount: price, merchant: item, installments: installments && installments > 1 ? installments : 1, walletId: wallet?.id ?? null, source: 'manual' });
+      router.replace('/add/manual');
+      return;
+    }
     router.dismissTo('/buy/history');
   };
 
@@ -73,7 +93,7 @@ export default function BuyResult() {
             key="b"
             icon="limit"
             title="Bu ayki bütçen"
-            meta={`Kalan ${lira(Math.max(0, p.remaining))} → ${lira(a.after)}`}
+            meta={`Kalan ${lira(p.remaining)} → ${lira(a.after)}`}
             value={a.budgetPct !== null ? `−%${a.budgetPct}` : undefined}
             valueColor={colors.warning}
           />,
@@ -81,15 +101,11 @@ export default function BuyResult() {
           ...(a.laborHours !== null ? [<ListRow key="l" icon="takvim" title="Emeğin" meta="Saatlik net gelirine göre" value={`≈ ${a.laborHours} saat`} />] : []),
         ]}
       </Group>
-      {a.turnsNegative ? (
-        <SuggestionCard text="Bu alım ay sonu tahminini eksiye çeviriyor. Acil değilse maaştan sonraya bırakmak daha rahat olur." dismiss={{ label: 'Yoksay', onPress: () => {} }} primary={{ label: 'Hatırlat', onPress: () => decide('later') }} />
+      {a.turnsNegative && !hideTip ? (
+        <SuggestionCard text="Bu alım ay sonu tahminini eksiye çeviriyor. Acil değilse maaştan sonraya bırakmak daha rahat olur." dismiss={{ label: 'Yoksay', onPress: () => setHideTip(true) }} primary={{ label: 'Hatırlat', onPress: () => decide('later') }} />
       ) : null}
-      <Group title="Alternatifler" count="3">
-        {[
-          <ListRow key="w" icon="tekrar" title="48 saat bekle" meta="Dürtüsel alımların çoğu 2 günde unutulur" />,
-          <ListRow key="s" icon="kart" title="İkinci el" meta="Benzer ürün" value={`~${lira(a.secondHand)}`} />,
-          <ListRow key="t" icon="kart" title="3 taksit" meta="Gelecek 3 ay" value={`${lira(a.threeInstallments)}/ay`} />,
-        ]}
+      <Group title="Alternatifler" count={String(alternatives.length)}>
+        {alternatives}
       </Group>
       <Text style={[type.note, { color: colors.textSecondary }]}>Karar senin.</Text>
       <PrimaryButton label="Vazgeçtim" onPress={() => decide('skipped')} />

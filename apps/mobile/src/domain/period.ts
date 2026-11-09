@@ -38,8 +38,16 @@ export const shortDate = (s: string) => {
   return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 };
 
-/** Label of a period: "Kasım 2026" (named after the month the period mostly covers = its start month). */
-export const periodLabel = (start: Date) => `${MONTHS[start.getMonth()]} ${start.getFullYear()}`;
+/**
+ * Label of a period. Calendar months read "Kasım 2026"; a payday-based period (start day ≠ 1) shows its real range,
+ * "25 Eki – 24 Kas", so it never looks like the previous month.
+ */
+export const periodLabel = (start: Date, monthStartDay = 1) => {
+  if (monthStartDay === 1 || start.getDate() === 1) return `${MONTHS[start.getMonth()]} ${start.getFullYear()}`;
+  const end = periodEnd(start, monthStartDay);
+  const last = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
+  return `${start.getDate()} ${MONTHS_SHORT[start.getMonth()]} – ${last.getDate()} ${MONTHS_SHORT[last.getMonth()]}`;
+};
 
 export const daysBetween = (a: Date, b: Date) =>
   Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);

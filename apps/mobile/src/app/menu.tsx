@@ -7,7 +7,7 @@ import { CapsuleBar } from '@/components/capsule-bar';
 import { Group } from '@/components/group';
 import { MenuRow } from '@/components/menu-row';
 import { formatMoney } from '@/domain/money';
-import { MONTHS } from '@/domain/period';
+
 import { useMenuStats } from '@/features/menu/use-menu-stats';
 import { fonts, type, useTheme } from '@/theme';
 
@@ -18,7 +18,6 @@ export default function Menu() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const s = useMenuStats();
-  const now = new Date();
   const go = (href: string) => () => router.push(href as Href);
 
   return (
@@ -27,7 +26,7 @@ export default function Menu() {
         <View style={{ alignItems: 'center', gap: 6, paddingBottom: 4 }}>
           <HeroAmount value={s.netWorth} sign={s.netWorth < 0 ? 'expense' : 'none'} />
           <Text style={[type.heroSub, { color: colors.textSecondary }]}>
-            {MONTHS[now.getMonth()]} {now.getFullYear()} ·{' '}
+            Bugün ·{' '}
             <Text style={{ fontFamily: fonts.semibold, color: colors.textPrimary }}>Net varlık</Text>
           </Text>
         </View>

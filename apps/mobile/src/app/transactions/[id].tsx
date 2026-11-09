@@ -9,7 +9,7 @@ import { Card } from '@/components/group';
 import { Divider } from '@/components/divider';
 import { MenuRow } from '@/components/menu-row';
 import { SecondaryButton } from '@/components/secondary-button';
-import { ToastHost, useToast } from '@/components/toast';
+import { useToast } from '@/components/toast';
 import { TopBar } from '@/components/top-bar';
 import { useDb } from '@/db/provider';
 import { categories, transactions, wallets } from '@/db/schema';
@@ -111,7 +111,6 @@ export default function TransactionDetail() {
           <SecondaryButton label="Sil" tone="danger" onPress={remove} />
         </View>
       </ScrollView>
-      <ToastHost bottom={24} />
     </View>
   );
 }

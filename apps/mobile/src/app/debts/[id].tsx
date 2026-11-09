@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
+import { Share, View } from 'react-native';
 
 import { Card, Group } from '@/components/group';
 import { Divider } from '@/components/divider';
@@ -26,6 +26,7 @@ export default function DebtDetail() {
   const x = useDebts().find((y) => y.id === id);
   if (!x) return <View style={{ flex: 1, backgroundColor: colors.canvas }} />;
   const lent = x.direction === 'lent';
+  const closed = x.status === 'settled' || x.remainingMinor <= 0;
   const due = x.dueDate ? fromLocalDate(x.dueDate) : null;
   const left = due ? daysBetween(new Date(), due) : null;
 
@@ -38,8 +39,8 @@ export default function DebtDetail() {
         color={lent ? colors.income : undefined}
         label={x.counterpartyName}
         strong={lent ? 'Alacak' : 'Borç'}
-        sub={due ? `Vade ${due.getDate()} ${MONTHS_SHORT[due.getMonth()]} · ${left! >= 0 ? `${left} gün kaldı` : `${-left!} gün geçti`}` : 'Vadesiz'}
-        subColor={left !== null && left <= 3 ? colors.brandStrong : undefined}
+        sub={closed ? 'Kapandı' : due ? `Vade ${due.getDate()} ${MONTHS_SHORT[due.getMonth()]} · ${left! >= 0 ? `${left} gün kaldı` : `${-left!} gün geçti`}` : 'Vadesiz'}
+        subColor={!closed && left !== null && left <= 3 ? colors.brandStrong : undefined}
       />
       <Group title="Kayıtlar" count={String(1 + x.payments.length)}>
         {[
@@ -54,14 +55,31 @@ export default function DebtDetail() {
         <Divider />
         <MenuRow icon="kalem" title="Not" value={x.note ?? 'Ekle'} onPress={() => router.push({ pathname: '/debts/new', params: { id: x.id } })} />
         <Divider />
-        <MenuRow icon="belge" title="Döküm" value="PDF" />
+        <MenuRow
+          icon="belge"
+          title="Döküm"
+          value="Paylaş"
+          onPress={() => {
+            // Plain-text statement (no PDF engine in the app); goes out only when the user shares it.
+            const lines = [
+              `${x.counterpartyName} · ${lent ? 'Alacak' : 'Borç'} dökümü`,
+              `${longLocal(x.localDate)} · ${lent ? 'Borç verdim' : 'Borç aldım'}: ${lira(qtyToMinor(x.amountQty))}`,
+              ...x.payments.map((p) => `${longLocal(p.localDate)} · ${lent ? 'Ödeme aldım' : 'Ödeme yaptım'}: −${lira(qtyToMinor(p.amountQty))}`),
+              `Kalan: ${lira(Math.max(0, x.remainingMinor))}${x.dueDate ? ` · Vade ${longLocal(x.dueDate)}` : ''}`,
+              '— Finage',
+            ];
+            Share.share({ message: lines.join('\n') });
+          }}
+        />
       </Card>
+      {closed ? null : (
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <SecondaryButton label="Ödeme ekle" onPress={() => router.push({ pathname: '/debts/payment', params: { id: x.id } })} />
         <View style={{ flex: 1 }}>
           <PrimaryButton label="Link paylaş" onPress={() => router.push({ pathname: '/debts/link', params: { id: x.id } })} />
         </View>
       </View>
+      )}
     </Page>
   );
 }

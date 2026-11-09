@@ -10,6 +10,7 @@ import { formatMoney } from '@/domain/money';
 import { fromLocalDate } from '@/domain/period';
 import { monthYear, useGoals, type GoalView } from '@/features/goals/queries';
 import { useTheme } from '@/theme';
+import { dative, locative } from '@/domain/tr';
 
 const lira = (k: number) => formatMoney(k, { cents: false });
 const num = (k: number) => Math.round(k / 100).toLocaleString('tr-TR');
@@ -23,8 +24,8 @@ export default function Goals() {
   const monthly = active.reduce((s, g) => s + (g.monthlyNeeded ?? g.monthlyPace), 0);
 
   const left = (g: GoalView) => {
-    if (g.status === 'completed' && g.completedAt) return `${monthYear(new Date(g.completedAt))}'da tamamlandı`;
-    if (g.walletName) return `${g.walletName}'ya bağlı${g.targetDate ? ` · ${monthYear(fromLocalDate(g.targetDate))}` : ''}`;
+    if (g.status === 'completed' && g.completedAt) return `${locative(monthYear(new Date(g.completedAt)))} tamamlandı`;
+    if (g.walletName) return `${dative(g.walletName)} bağlı${g.targetDate ? ` · ${monthYear(fromLocalDate(g.targetDate))}` : ''}`;
     if (g.targetDate) return `${monthYear(fromLocalDate(g.targetDate))}${g.monthlyNeeded ? ` · ayda ${lira(g.monthlyNeeded)}` : ''}`;
     return g.eta ? `Bu hızla ${monthYear(g.eta)}` : 'Hedef tarih yok';
   };
@@ -47,7 +48,7 @@ export default function Goals() {
         value={active.reduce((s, g) => s + g.saved, 0)}
         label={`${active.length} hedef`}
         strong="Biriken"
-        sub={active.length ? `Ayda toplam ${lira(monthly)} ayırıyorsun` : 'Bir hedef koy, Finage ne kadar ayırman gerektiğini hesaplasın'}
+        sub={active.length ? `Hedeflerin için ayda toplam ${lira(monthly)} ayırman gerekiyor` : 'Bir hedef koy, Finage ne kadar ayırman gerektiğini hesaplasın'}
       />
       {active.length ? <Group title="Aktif" count={String(active.length)}>{active.map(row)}</Group> : null}
       {done.length ? <Group title="Tamamlanan" count={String(done.length)}>{done.map(row)}</Group> : null}

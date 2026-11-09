@@ -1,6 +1,8 @@
+import { Text } from 'react-native';
 import { router, type Href } from 'expo-router';
 
 import { Group } from '@/components/group';
+import { type, useTheme } from '@/theme';
 import { Hero } from '@/components/hero';
 import { Page } from '@/components/page';
 import { TopBar } from '@/components/top-bar';
@@ -24,6 +26,7 @@ export default function UpcomingScreen() {
     ['Sonra', items.filter((u) => u.date >= endNextWeek)],
   ];
   const lira = (k: number) => formatMoney(k, { cents: false });
+  const { colors } = useTheme();
   return (
     <Page>
       <TopBar title="Yaklaşanlar" />
@@ -55,6 +58,11 @@ export default function UpcomingScreen() {
             ))}
           </Group>
         ))}
+      {!items.length ? (
+        <Text style={[type.rowTitle, { color: colors.textSecondary }]}>
+          Önümüzdeki 30 günde planlı ödeme yok. Abonelik, tekrarlayan kayıt, kart son ödemesi ve borç vadeleri eklendikçe burada görünür.
+        </Text>
+      ) : null}
     </Page>
   );
 }

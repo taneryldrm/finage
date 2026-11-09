@@ -19,8 +19,13 @@ export function splitMoney(amount: Kurus, sign: 'expense' | 'income' | 'none' = 
 
 /** "1.284,50 ₺" */
 export function formatMoney(amount: Kurus, opts: { sign?: 'expense' | 'income' | 'none'; cents?: boolean } = {}) {
+  if (opts.cents === false) {
+    // Round to the nearest lira (not truncate) so shown parts add up: 28.173,49 + 16.826,51 → 28.173 + 16.827.
+    const { whole } = splitMoney(Math.round(amount / 100) * 100, opts.sign);
+    return `${whole} ₺`;
+  }
   const { whole, fraction } = splitMoney(amount, opts.sign);
-  return opts.cents === false ? `${whole} ₺` : `${whole}${fraction}`;
+  return `${whole}${fraction}`;
 }
 
 /**

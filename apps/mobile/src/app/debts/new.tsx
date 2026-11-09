@@ -1,4 +1,4 @@
-import * as Contacts from 'expo-contacts';
+import { Contact } from 'expo-contacts';
 import { eq } from 'drizzle-orm';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -7,6 +7,8 @@ import { ScrollView, View } from 'react-native';
 import { Divider } from '@/components/divider';
 import { MenuRow } from '@/components/menu-row';
 import { PrimaryButton } from '@/components/primary-button';
+import { SecondaryButton } from '@/components/secondary-button';
+import { confirmDelete } from '@/lib/confirm';
 import { Segmented } from '@/components/segmented';
 import { Sheet } from '@/components/sheet';
 import { TextField } from '@/components/text-field';
@@ -47,8 +49,14 @@ export default function NewDebt() {
   }, [d, id]);
 
   const pickContact = async () => {
-    const c = await Contacts.presentContactPickerAsync();
-    if (c?.name) setName(c.firstName ?? c.name);
+    try {
+      const c = await Contact.presentPicker();
+      if (!c) return;
+      const picked = (await c.getGivenName()) || (await c.getFullName());
+      if (picked) setName(picked);
+    } catch {
+      // Picker unavailable or dismissed; the name field stays editable.
+    }
   };
 
   const save = async () => {
@@ -83,7 +91,7 @@ export default function NewDebt() {
         <TextField label="Kişi" value={name} onChangeText={setName} placeholder="Ad" suffix="Rehberden seç" onSuffixPress={pickContact} autoCapitalize="words" />
         <TextField label="Tutar" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" suffix="₺" placeholder="0" />
         <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.surface, overflow: 'hidden' }}>
-          <MenuRow icon="doviz" title="Birim" value="TRY" chevron={false} />
+          <MenuRow icon="doviz" title="Para birimi" value="TRY" chevron={false} />
           <Divider />
           <MenuRow icon="takvim" title="Tarih" value={dateTimeLabel(date).replace(/ \d\d:\d\d$/, '')} onPress={() => router.push('/add/pick-date')} />
           <Divider />
@@ -95,6 +103,19 @@ export default function NewDebt() {
         </View>
       </ScrollView>
       <PrimaryButton label="Kaydet" onPress={save} disabled={!name.trim() || !parseAmount(amount)} />
+      {id ? (
+        <View style={{ flexDirection: 'row' }}>
+          <SecondaryButton
+            label="Kaydı sil"
+            tone="danger"
+            onPress={async () => {
+              if (!(await confirmDelete('Kaydı sil', "Ödemeleriyle birlikte silinir. 30 gün içinde Son silinenler'den geri getirebilirsin."))) return;
+              await d.update(debts).set({ deletedAt: new Date().toISOString() }).where(eq(debts.id, id));
+              router.dismissTo('/debts');
+            }}
+          />
+        </View>
+      ) : null}
     </Sheet>
   );
 }

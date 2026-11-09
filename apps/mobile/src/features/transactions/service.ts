@@ -1,9 +1,9 @@
-import { eq, isNull } from 'drizzle-orm';
+import { eq, inArray, isNull } from 'drizzle-orm';
 
 import type { DB } from '@/db/client';
 import { categories, installmentPlans, merchantRules, profile, transactions, wallets } from '@/db/schema';
 import type { Kurus } from '@/domain/money';
-import { periodKey, toLocalDate } from '@/domain/period';
+import { fromLocalDate, periodKey, toLocalDate } from '@/domain/period';
 import { uuidv7 } from '@/lib/id';
 
 export type NewTransaction = {
@@ -54,7 +54,7 @@ export async function categoryIdByKey(d: DB, key: string) {
 }
 
 /** Wallet named in free text ("garanti kartla" → "Garanti Bonus"), else the first cash wallet. */
-export async function resolveWallet(d: DB, text: string) {
+export async function resolveWallet(d: DB, text: string, kind?: 'expense' | 'income' | 'transfer') {
   const all = await d.select().from(wallets).where(isNull(wallets.archivedAt)).orderBy(wallets.sortOrder);
   const lower = text.toLocaleLowerCase('tr-TR');
   const named = all.find((w) =>
@@ -63,6 +63,8 @@ export async function resolveWallet(d: DB, text: string) {
       .split(/\s+/)
       .some((part) => part.length >= 3 && lower.includes(part)),
   );
+  // Salary and other income usually land in a bank account; spending defaults to cash.
+  if (!named && kind === 'income') return all.find((w) => w.type === 'bank') ?? all.find((w) => w.type === 'cash') ?? all[0];
   return named ?? all.find((w) => w.type === 'cash') ?? all[0];
 }
 
@@ -125,7 +127,11 @@ export async function createInstallments(d: DB, t: NewTransaction, count: number
       categoryId: t.categoryId ?? null,
     });
     for (let i = 0; i < count; i++) {
-      const date = new Date(t.date.getFullYear(), t.date.getMonth() + i, t.date.getDate(), t.date.getHours(), t.date.getMinutes());
+      // Clamp to the month's last day: 31 Oca → 28/29 Şub → 31 Mar (new Date(y, m, 31) would roll into March).
+      const y = t.date.getFullYear();
+      const m = t.date.getMonth() + i;
+      const last = new Date(y, m + 1, 0).getDate();
+      const date = new Date(y, m, Math.min(t.date.getDate(), last), t.date.getHours(), t.date.getMinutes());
       const amount = i === 0 ? first : base;
       await tx.insert(transactions).values({
         id: uuidv7(date.getTime()),
@@ -147,4 +153,50 @@ export async function createInstallments(d: DB, t: NewTransaction, count: number
     }
   });
   return planId;
+}
+
+/**
+ * period_key is stored per row for fast period queries. When "Ay başlangıç günü" changes every row must be re-keyed,
+ * otherwise the current period (home, limits, reports) suddenly looks empty.
+ */
+export async function rekeyPeriods(d: DB, monthStartDay: number) {
+  const rows = await d.select({ id: transactions.id, localDate: transactions.localDate, periodKey: transactions.periodKey }).from(transactions);
+  const byKey = new Map<string, string[]>();
+  for (const r of rows) {
+    const k = periodKey(fromLocalDate(r.localDate), monthStartDay);
+    if (k !== r.periodKey) byKey.set(k, [...(byKey.get(k) ?? []), r.id]);
+  }
+  await d.transaction(async (tx) => {
+    for (const [k, ids] of byKey) {
+      for (let i = 0; i < ids.length; i += 500) await tx.update(transactions).set({ periodKey: k }).where(inArray(transactions.id, ids.slice(i, i + 500)));
+    }
+  });
+  return [...byKey.values()].reduce((s, l) => s + l.length, 0);
+}
+
+/**
+ * Money that leaves or enters a wallet without being spending/income (goal contributions, debt payments,
+ * asset trades). Out = transfer with no destination wallet, in = adjustment; reports only count expense/income.
+ */
+export async function recordWalletMove(d: DB, m: { walletId: string; amount: number; direction: 'out' | 'in'; title: string; systemKey: 'goal_contribution' | 'transfer' | 'adjustment'; date?: Date }) {
+  const [me] = await d.select({ msd: profile.monthStartDay }).from(profile).where(eq(profile.id, 'me'));
+  const date = m.date ?? new Date();
+  const categoryId = await categoryIdByKey(d, m.systemKey);
+  const id = uuidv7();
+  await d.insert(transactions).values({
+    id,
+    type: m.direction === 'out' ? 'transfer' : 'adjustment',
+    amountMinor: m.amount,
+    amountBaseMinor: m.amount,
+    walletId: m.walletId,
+    toWalletId: null,
+    categoryId,
+    merchantRaw: m.title,
+    merchantNormalized: m.title,
+    occurredAt: date.toISOString(),
+    localDate: toLocalDate(date),
+    periodKey: periodKey(date, me?.msd ?? 1),
+    source: 'manual',
+  });
+  return id;
 }

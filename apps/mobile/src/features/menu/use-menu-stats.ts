@@ -2,28 +2,20 @@ import { and, count, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
 import { useDb } from '@/db/provider';
-import { categories, goals, recurringRules, subscriptions, transactions, wallets } from '@/db/schema';
+import { categories, goals, recurringRules, subscriptions, transactions } from '@/db/schema';
+import { useAssets } from '@/features/assets/queries';
+import { useDebts } from '@/features/debts/queries';
+import { useWalletsWithBalance } from '@/features/wallets/queries';
 
 /** Live numbers for the Menü screen (docs/07 §3 computed values). */
 export function useMenuStats() {
   const d = useDb();
-  const { data: walletRows } = useLiveQuery(
-    d
-      .select({
-        initial: sql<number>`coalesce(sum(${wallets.initialBalanceMinor}), 0)`,
-      })
-      .from(wallets)
-      .where(isNull(wallets.archivedAt)),
-  );
-  const { data: flow } = useLiveQuery(
-    d
-      .select({
-        income: sql<number>`coalesce(sum(case when ${transactions.type} = 'income' then ${transactions.amountBaseMinor} else 0 end), 0)`,
-        expense: sql<number>`coalesce(sum(case when ${transactions.type} = 'expense' then ${transactions.amountBaseMinor} else 0 end), 0)`,
-      })
-      .from(transactions)
-      .where(isNull(transactions.deletedAt)),
-  );
+  // Same sources as the Cüzdanlar / Varlıklar / Borç ekranları so the numbers always match (docs/07 §3).
+  const walletsTotal = useWalletsWithBalance().reduce((sum, w) => sum + w.balance, 0);
+  const assetsTotal = useAssets().reduce((sum, a) => sum + a.value, 0);
+  const debtsNet = useDebts()
+    .filter((x) => x.status === 'open' && x.remainingMinor > 0)
+    .reduce((sum, x) => sum + (x.direction === 'lent' ? x.remainingMinor : -x.remainingMinor), 0);
   const { data: goalCount } = useLiveQuery(
     d.select({ n: count() }).from(goals).where(and(eq(goals.status, 'active'), isNull(goals.deletedAt))),
   );
@@ -41,9 +33,6 @@ export function useMenuStats() {
   );
   const { data: deleted } = useLiveQuery(d.select({ n: count() }).from(transactions).where(isNotNull(transactions.deletedAt)));
 
-  const walletsTotal = (walletRows[0]?.initial ?? 0) + (flow[0]?.income ?? 0) - (flow[0]?.expense ?? 0);
-  const assetsTotal = 0;
-  const debtsNet = 0;
   return {
     netWorth: walletsTotal + assetsTotal + debtsNet,
     walletsTotal,

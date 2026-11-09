@@ -29,7 +29,11 @@ export default function CategoryReport() {
   const cur = sums[5];
   const prior = sums.slice(0, 5).filter((v) => v > 0);
   const avg = prior.length ? Math.round(prior.reduce((s, v) => s + v, 0) / prior.length) : 0;
-  const diff = avg ? Math.round(((cur - avg) / avg) * 100) : 0;
+  // A month in progress is compared with the same share of the average ("ayın bu noktasına göre"), not the full month.
+  const today = new Date();
+  const inProgress = months[5].getFullYear() === today.getFullYear() && months[5].getMonth() === today.getMonth();
+  const frac = inProgress ? today.getDate() / new Date(y, m + 1, 0).getDate() : 1;
+  const diff = avg ? Math.round(((cur - avg * frac) / (avg * frac)) * 100) : 0;
   const thisMonth = all.filter((t) => t.localDate.startsWith(toLocalDate(months[5]).slice(0, 7)));
   const byMerchant = new Map<string, { n: number; s: number }>();
   for (const t of thisMonth) {
@@ -46,7 +50,7 @@ export default function CategoryReport() {
         value={cur}
         label={`${MONTHS[m]} ${y}`}
         strong={name}
-        sub={avg ? `6 aylık ortalama ${lira(avg)} · ${diff >= 0 ? '+' : '−'}%${Math.abs(diff)}` : undefined}
+        sub={avg ? `Son ${prior.length} ay ort. ${lira(avg)} · ${inProgress ? 'bu noktaya göre ' : ''}${diff >= 0 ? '+' : '−'}%${Math.abs(diff)}` : undefined}
         subColor={diff > 10 ? colors.warning : undefined}
       />
       <BarChart title="Son 6 ay" bars={months.map((d, i) => ({ label: MONTHS_SHORT[d.getMonth()], value: sums[i], current: i === 5 }))} height={100} format={(v) => Math.round(v / 100).toLocaleString('tr-TR')} />

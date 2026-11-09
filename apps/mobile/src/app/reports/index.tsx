@@ -27,14 +27,16 @@ export default function Reports() {
   const m = now.getMonth();
   const from = range === 'month' ? new Date(y, m, 1) : range === '6m' ? new Date(y, m - 5, 1) : new Date(y, 0, 1);
   const to = new Date(y, m + 1, 1);
-  const chartFrom = new Date(y, m - 5, 1);
+  // Yıl charts January to this month; the other ranges show the last 6 months.
+  const chartMonths = range === 'year' ? m + 1 : 6;
+  const chartFrom = new Date(y, m - chartMonths + 1, 1);
   const all = useRangeTx(chartFrom < from ? chartFrom : from, to);
   const inRange = all.filter((t) => t.localDate >= toLocalDate(from));
   const expense = inRange.filter((t) => t.type === 'expense');
   const income = inRange.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
   const total = expense.reduce((s, t) => s + t.amount, 0);
 
-  const months = Array.from({ length: 6 }, (_, i) => new Date(y, m - 5 + i, 1));
+  const months = Array.from({ length: chartMonths }, (_, i) => new Date(y, m - chartMonths + 1 + i, 1));
   const bars = months.map((d) => {
     const key = toLocalDate(d).slice(0, 7);
     const rows = all.filter((t) => t.localDate.startsWith(key));

@@ -18,8 +18,19 @@ class FinageOcrModule : Module() {
       TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         .process(image)
         .addOnSuccessListener { result ->
-          val lines = result.textBlocks.flatMap { it.lines }.sortedBy { it.boundingBox?.top ?: 0 }.map { it.text }
-          promise.resolve(lines.joinToString("\n"))
+          // ML Kit returns blocks (often a label column and a price column). Rebuild physical rows: lines whose
+          // vertical centres are within half a line height belong to the same row, ordered left to right.
+          val lines = result.textBlocks.flatMap { it.lines }.filter { it.boundingBox != null }.sortedBy { it.boundingBox!!.centerY() }
+          val rows = mutableListOf<MutableList<com.google.mlkit.vision.text.Text.Line>>()
+          for (line in lines) {
+            val box = line.boundingBox!!
+            val row = rows.lastOrNull()
+            val ref = row?.first()?.boundingBox
+            if (row != null && ref != null && kotlin.math.abs(box.centerY() - ref.centerY()) < maxOf(box.height(), ref.height()) / 2) row.add(line)
+            else rows.add(mutableListOf(line))
+          }
+          val text = rows.joinToString("\n") { r -> r.sortedBy { it.boundingBox!!.left }.joinToString("  ") { it.text } }
+          promise.resolve(text)
         }
         .addOnFailureListener { e -> promise.reject("E_OCR", e.message, e) }
     }

@@ -14,12 +14,15 @@ import { seedIfEmpty } from '@/db/seed';
 import { fonts, type, useTheme } from '@/theme';
 import { api } from '@/lib/api';
 import { resetInstallId } from '@/lib/install-id';
+import { deleteLocalBackups } from '@/platform/backup';
+import { ablative, dative } from '@/domain/tr';
 
 const CLOUD = Platform.OS === 'ios' ? 'iCloud' : 'Google Drive';
 const POINTS = [
   'Bu telefondaki tüm kayıtlar, cüzdanlar, varlıklar ve hedefler',
-  `${CLOUD}'daki Finage yedekleri`,
+  'Bu telefondaki Finage yedek dosyaları',
   'Paylaştığın borç linkleri',
+  `${dative(CLOUD)} ayrıca kaydettiğin yedek dosyaları silinmez; onları ${ablative(CLOUD)} silebilirsin`,
   `Premium aboneliğin iptal edilmez; ${Platform.OS === 'ios' ? "App Store'dan" : "Google Play'den"} yönetebilirsin`,
 ];
 
@@ -28,6 +31,8 @@ export default function Erase() {
   const { colors } = useTheme();
   const d = useDb();
   const [confirm, setConfirm] = useState('');
+  // Accept "sil" typed on any keyboard: Turkish SİL as well as dotless SIL from an English layout.
+  const confirmed = ['SİL', 'SIL'].includes(confirm.trim().toLocaleUpperCase('tr-TR'));
   const erase = async () => {
     // Shared debt links are the only data on the server (docs/10 §5.5) — revoke them first, best effort.
     const shared = await d.select({ id: schema.debts.shareLinkId }).from(schema.debts);
@@ -37,6 +42,7 @@ export default function Erase() {
       for (const t of tables) await tx.delete(t as typeof schema.transactions);
     });
     await SecureStore.deleteItemAsync('finage.recovery.code');
+    deleteLocalBackups();
     await resetInstallId();
     await seedIfEmpty(d);
     router.dismissAll();
@@ -59,8 +65,8 @@ export default function Erase() {
       </View>
       <TextField label="Onaylamak için SİL yaz" value={confirm} onChangeText={setConfirm} autoCapitalize="characters" placeholder="SİL" />
       <View style={{ height: 160 }} />
-      <View style={{ flexDirection: 'row', opacity: confirm.trim().toLocaleUpperCase('tr-TR') === 'SİL' ? 1 : 0.4 }}>
-        <SecondaryButton label="Kalıcı olarak sil" tone="danger" onPress={confirm.trim().toLocaleUpperCase('tr-TR') === 'SİL' ? erase : undefined} />
+      <View style={{ flexDirection: 'row', opacity: confirmed ? 1 : 0.4 }}>
+        <SecondaryButton label="Kalıcı olarak sil" tone="danger" onPress={confirmed ? erase : undefined} />
       </View>
     </Page>
   );

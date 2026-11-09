@@ -12,8 +12,9 @@ import { SectionLabel } from '@/components/section-label';
 import { Sheet } from '@/components/sheet';
 import { useDb } from '@/db/provider';
 import { categories, receipts, wallets } from '@/db/schema';
-import { formatMoney, splitMoney } from '@/domain/money';
+import { formatMoney, parseAmount, splitMoney } from '@/domain/money';
 import { toLocalDate } from '@/domain/period';
+import { askText } from '@/features/prompt/store';
 import { useReceipt } from '@/features/receipt/store';
 import { useDraft } from '@/features/transactions/draft';
 import { dateTimeLabel } from '@/features/transactions/labels';
@@ -41,7 +42,7 @@ export default function ReceiptPreview() {
         merchant: parsed.merchant,
         date: parsed.date ?? new Date(),
         walletId: wallet?.id ?? null,
-        categoryId: (await ruleCategory(d, parsed.merchant)) ?? (await categoryIdByKey(d, 'market')),
+        categoryId: (await ruleCategory(d, parsed.merchant)) ?? (parsed as { categoryId?: string | null }).categoryId ?? (await categoryIdByKey(d, 'market')),
         source: 'manual',
       });
     })();
@@ -54,7 +55,7 @@ export default function ReceiptPreview() {
 
   const save = async () => {
     const rid = uuidv7();
-    await d.insert(receipts).values({ id: rid, merchant: parsed.merchant, totalMinor: draft.amount, vatMinor: parsed.vat, localDate: toLocalDate(draft.date), items: parsed.items, ocrSource: 'device' });
+    await d.insert(receipts).values({ id: rid, merchant: parsed.merchant, totalMinor: draft.amount, vatMinor: parsed.vat, localDate: toLocalDate(draft.date), items: parsed.items, ocrSource: (parsed as { ai?: boolean }).ai ? 'device+ai_text' : 'device' });
     if (photo) {
       try {
         new File(photo).delete();
@@ -79,6 +80,31 @@ export default function ReceiptPreview() {
           </View>
         </View>
         <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.surface, overflow: 'hidden' }}>
+          <MenuRow
+            icon="magaza"
+            title="Mağaza"
+            value={draft.merchant ?? 'Ekle'}
+            onPress={() => askText({ title: 'Mağaza', initial: draft.merchant ?? '', onSubmit: (v) => useDraft.getState().set({ merchant: v }) })}
+          />
+          <Divider />
+          <MenuRow
+            icon="doviz"
+            title="Tutar"
+            value={draft.amount ? formatMoney(draft.amount) : 'Gir'}
+            onPress={() =>
+              askText({
+                title: 'Tutar',
+                numeric: true,
+                suffix: '₺',
+                initial: draft.amount ? String(draft.amount / 100).replace('.', ',') : '',
+                onSubmit: (v) => {
+                  const minor = parseAmount(v);
+                  if (minor) useDraft.getState().set({ amount: minor });
+                },
+              })
+            }
+          />
+          <Divider />
           <MenuRow icon="kategori" title="Kategori" value={cat[0]?.name ?? 'Seç'} onPress={() => router.push('/add/pick-category')} />
           <Divider />
           <MenuRow icon="kart" title="Cüzdan" value={wal[0]?.name ?? 'Seç'} onPress={() => router.push('/add/pick-wallet')} />
@@ -107,6 +133,7 @@ export default function ReceiptPreview() {
             </View>
           </>
         ) : null}
+        {parsed.total === null ? <Text style={[type.note, { color: colors.brandStrong }]}>Toplamı okuyamadım; tutara dokunup gir.</Text> : null}
         <Text style={[type.meta, { color: colors.textSecondary }]}>Fiş fotoğrafı kaydettikten sonra silinir.</Text>
       </ScrollView>
       <PrimaryButton label="Kaydet" onPress={save} disabled={!draft.amount || !draft.walletId} />

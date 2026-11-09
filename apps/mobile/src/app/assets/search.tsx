@@ -73,6 +73,22 @@ export default function AssetSearch() {
           ))}
         </Group>
       )}
+      {kind !== 'other' && q.trim() && !results.length ? (
+        // Not in the catalog: let the user add it anyway (price entered by hand / from the trade).
+        <View style={{ gap: 8 }}>
+          <Text style={[type.note, { color: colors.textSecondary }]}>&quot;{q.trim()}&quot; listede yok.</Text>
+          <ListRow
+            icon={TYPE_ICON[types[0]]}
+            title={`${q.trim().toLocaleUpperCase('tr-TR')} olarak ekle`}
+            meta="Fiyatı alım sırasında sen girersin"
+            onPress={() => {
+              const code = q.trim().toLocaleUpperCase('tr-TR');
+              const prefix = kind === 'stock' ? 'BIST:' : kind === 'fund' ? 'TEFAS:' : kind === 'crypto' ? 'CUSTOM:' : 'OTHER:';
+              router.push({ pathname: '/assets/trade', params: { code: `${prefix}${code}`, name: code, type: kind === 'crypto' || kind === 'fx' || kind === 'gold' ? 'other' : kind } });
+            }}
+          />
+        </View>
+      ) : null}
       <Text style={[type.meta, { color: colors.textSecondary }]}>{NOTE[kind]}</Text>
     </Page>
   );

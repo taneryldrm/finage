@@ -31,7 +31,8 @@ export function Logo({ size }: { size: number }) {
   const markH = 1.12 * size;
   const markW = (markH * MARK_W) / MARK_H;
   return (
-    <View style={{ height: 1.5 * size, width: markW + 0.09 * size + 2.88 * size }}>
+    // One accessible element named "Finage" (the F is a drawing, so the text alone would read "inage").
+    <View accessible accessibilityRole="image" accessibilityLabel="Finage" style={{ height: 1.5 * size, width: markW + 0.09 * size + 2.88 * size }}>
       <View style={[StyleSheet.absoluteFill, { top: 0.15 * size, left: 0 }]}>
         <FMark height={markH} />
       </View>

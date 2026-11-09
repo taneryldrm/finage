@@ -12,7 +12,7 @@ import { TransactionRow } from '@/components/transaction-row';
 import { useDb } from '@/db/provider';
 import { categories, transactions } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
-import { addDaysLocal, shortDate, toLocalDate } from '@/domain/period';
+import { addDaysLocal, daysBetween, shortDate, toLocalDate } from '@/domain/period';
 import { useLimits } from '@/features/limits/queries';
 import { type, useTheme } from '@/theme';
 
@@ -23,7 +23,7 @@ export default function LimitDetail() {
   const { colors } = useTheme();
   const d = useDb();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { list, key, start, periodDays } = useLimits();
+  const { list, key, start, end, periodDays } = useLimits();
   const l = list.find((x) => x.id === id);
   const { data: txs } = useLiveQuery(
     d
@@ -39,6 +39,8 @@ export default function LimitDetail() {
   const ratio = l.amount ? l.spent / l.amount : 0;
   const pctColor = ratio > 1 ? colors.brandStrong : ratio >= 0.8 ? colors.warning : colors.textSecondary;
   const ideal = Math.round(l.amount / periodDays);
+  // What can still be spent per day for the rest of the period (more useful than the flat ideal).
+  const daysLeftInPeriod = Math.max(1, daysBetween(new Date(), end));
   const today = toLocalDate(new Date());
   const days = Array.from({ length: Math.min(periodDays, 24) }, (_, i) => addDaysLocal(toLocalDate(start), i));
   const byDay = new Map<string, number>();
@@ -58,7 +60,9 @@ export default function LimitDetail() {
       <View style={{ gap: 10, padding: 16, borderRadius: 12, backgroundColor: colors.surface, boxShadow: '0px 1px 2px rgba(0,0,0,0.05)' }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Text style={[type.meta, { color: colors.textSecondary }]}>Günlük harcama</Text>
-          <Text style={[type.meta, { color: colors.textSecondary }]}>İdeal: {lira(ideal)}/gün</Text>
+          <Text style={[type.meta, { color: colors.textSecondary }]}>
+            {l.amount - l.spent > 0 ? `Kalan ${daysLeftInPeriod} günde ${lira((l.amount - l.spent) / daysLeftInPeriod)}/gün` : 'Limit doldu'}
+          </Text>
         </View>
         <View style={{ height: 100, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: (ideal / max) * 100, height: 1, backgroundColor: colors.warning }} />

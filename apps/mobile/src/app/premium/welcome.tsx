@@ -10,6 +10,7 @@ import { Screen } from '@/components/screen';
 import { usePremium } from '@/features/premium/store';
 import { MONTHS } from '@/domain/period';
 import { fonts, type, useTheme } from '@/theme';
+import { dative } from '@/domain/tr';
 
 /** PAY-03 — Hoş geldin Premium. */
 export default function PremiumWelcome() {
@@ -24,7 +25,7 @@ export default function PremiumWelcome() {
         <Path d="M22 37l10 10 18-21" stroke="#FFFFFF" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
       </Svg>
       <Text style={{ fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.2, color: colors.textPrimary }}>Premium&apos;a hoş geldin</Text>
-      <Text style={[type.rowTitle, { color: colors.textSecondary }]}>{trial ? `Deneme süren ${trial.getDate()} ${MONTHS[trial.getMonth()]}'a kadar ücretsiz.` : 'Tüm özellikler artık açık.'}</Text>
+      <Text style={[type.rowTitle, { color: colors.textSecondary }]}>{trial ? `Deneme süren ${dative(`${trial.getDate()} ${MONTHS[trial.getMonth()]}`)} kadar ücretsiz.` : 'Tüm özellikler artık açık.'}</Text>
       <Card>
         <MenuRow icon="kalem" title="Yazarak ve fişle kayıt" value="Sınırsız" chevron={false} />
         <Divider />

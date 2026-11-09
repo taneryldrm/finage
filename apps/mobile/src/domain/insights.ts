@@ -1,4 +1,5 @@
 import { addDaysLocal, fromLocalDate, toLocalDate, MONTHS_SHORT } from './period';
+import { dative } from './tr';
 
 /**
  * On-device insight rules (docs/05 §4). Code computes every number; AI may only rephrase `body`
@@ -31,6 +32,9 @@ function sumBy(txs: TxLite[], from: string, to: string, pred: (t: TxLite) => boo
   return txs.filter((t) => t.type === 'expense' && t.localDate >= from && t.localDate < to && pred(t)).reduce((s, t) => s + t.amount, 0);
 }
 
+/** Paid once a month: comparing them week to week only produces noise ("Kira harcaman azaldı"). */
+const MONTHLY_FIXED = new Set(['rent', 'bills', 'subscriptions', 'education', 'tax']);
+
 /** Weekly digest for the week that starts at `week` (YYYY-MM-DD, Monday). */
 export function buildWeeklyDigest(txs: TxLite[], week: string): DigestCard[] {
   const next = addDaysLocal(week, 7);
@@ -42,18 +46,18 @@ export function buildWeeklyDigest(txs: TxLite[], week: string): DigestCard[] {
   // 1) Total
   cards.push({
     key: 'total',
-    title: thisWeek >= lastWeek ? 'Bu hafta biraz fazla harcadın' : 'Bu hafta geçen haftadan az harcadın',
+    title: thisWeek >= lastWeek ? 'Önceki haftadan biraz fazla harcadın' : 'Önceki haftadan az harcadın',
     amount: thisWeek,
     bars: weeks.map((w, i) => ({ label: dm(w), value: sumBy(txs, w, addDaysLocal(w, 7)), current: i === 3 })),
-    barsTitle: 'Son 4 hafta · Toplam',
+    barsTitle: 'Son 4 hafta · haftalık toplamlar',
     body: lastWeek
-      ? `Geçen hafta ${lira(lastWeek)} harcamıştın; fark ${lira(Math.abs(thisWeek - lastWeek))}.`
-      : 'Geçen hafta için yeterli kayıt yok; birkaç hafta sonra karşılaştırma daha anlamlı olacak.',
+      ? `Önceki hafta ${lira(lastWeek)} harcamıştın; fark ${lira(Math.abs(thisWeek - lastWeek))}.`
+      : 'Önceki hafta için yeterli kayıt yok; birkaç hafta sonra karşılaştırma daha anlamlı olacak.',
   });
 
   // 2) Anomaly — biggest category jump vs previous 3-week average
   const cats = new Map<string, string>();
-  for (const t of txs) if (t.categoryKey && t.categoryName) cats.set(t.categoryKey, t.categoryName);
+  for (const t of txs) if (t.categoryKey && t.categoryName && !MONTHLY_FIXED.has(t.categoryKey)) cats.set(t.categoryKey, t.categoryName);
   let best: { key: string; name: string; now: number; avg: number } | null = null;
   for (const [key, name] of cats) {
     const now = sumBy(txs, week, next, (t) => t.categoryKey === key);
@@ -71,7 +75,7 @@ export function buildWeeklyDigest(txs: TxLite[], week: string): DigestCard[] {
       bars: weeks.map((w, i) => ({ label: dm(w), value: sumBy(txs, w, addDaysLocal(w, 7), (t) => t.categoryKey === b.key), current: i === 3 })),
       barsTitle: `Son 4 hafta · ${b.name}`,
       body: `Bu hafta ${count} kez ${b.name.toLocaleLowerCase('tr-TR')} harcaması yaptın. Ortalamana dönersen ayda yaklaşık ${lira((b.now - b.avg) * 4)} bırakır.`,
-      action: { label: `${b.name}'ya limit koy`, href: '/limits/new' },
+      action: { label: `${dative(b.name)} limit koy`, href: '/limits/new' },
     });
   }
 
@@ -93,7 +97,7 @@ export function buildWeeklyDigest(txs: TxLite[], week: string): DigestCard[] {
     const prev = sumBy(txs, weeks[2], week, (t) => t.categoryKey === key);
     if (prev - now >= 20000 && (!pos || prev - now > pos.diff)) pos = { name, diff: prev - now };
   }
-  if (pos) cards.push({ key: 'positive', title: `${pos.name} harcaman azaldı`, amount: pos.diff, sign: 'none', body: `Geçen haftaya göre ${lira(pos.diff)} daha az harcadın. Böyle devam!` });
+  if (pos) cards.push({ key: 'positive', title: `${pos.name} harcaman azaldı`, amount: pos.diff, sign: 'none', body: `${pos.name} için geçen haftaya göre ${lira(pos.diff)} daha az harcadın. Böyle devam!` });
 
   return cards.slice(0, 5);
 }

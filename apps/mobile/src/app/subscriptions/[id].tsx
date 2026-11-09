@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
@@ -14,7 +14,7 @@ import { TextAction } from '@/components/text-action';
 import { useToast } from '@/components/toast';
 import { TopBar } from '@/components/top-bar';
 import { useDb } from '@/db/provider';
-import { categories, savingsEvents, subscriptions, wallets } from '@/db/schema';
+import { categories, savingsEvents, subscriptions, transactions, wallets } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
 import { fromLocalDate, toLocalDate } from '@/domain/period';
 import { CYCLE_LABEL } from '@/domain/subscriptions';
@@ -38,8 +38,15 @@ export default function SubscriptionDetail() {
 
   const cancel = async () => {
     await d.update(subscriptions).set({ status: 'cancelled', cancelledAt: new Date().toISOString() }).where(eq(subscriptions.id, s.id));
-    await d.insert(savingsEvents).values({ id: uuidv7(), source: 'subscription_cancelled', refId: s.id, amountMinor: s.monthly, localDate: toLocalDate(new Date()) });
-    useToast.getState().show(`${s.name} iptal edildi · ayda ${price(s.monthly)} tasarruf`);
+    // Only a subscription that was actually being paid saves money when cancelled.
+    const [paid] = await d
+      .select({ n: count() })
+      .from(transactions)
+      .where(and(isNull(transactions.deletedAt), eq(transactions.type, 'expense'), sql`lower(${transactions.merchantNormalized}) = lower(${s.merchantNormalized ?? s.name})`));
+    if (paid.n > 0) {
+      await d.insert(savingsEvents).values({ id: uuidv7(), source: 'subscription_cancelled', refId: s.id, amountMinor: s.monthly, localDate: toLocalDate(new Date()) });
+      useToast.getState().show(`${s.name} iptal edildi · ayda ${price(s.monthly)} tasarruf`);
+    } else useToast.getState().show(`${s.name} iptal edildi`);
     router.back();
   };
 
@@ -55,7 +62,7 @@ export default function SubscriptionDetail() {
         <MenuRow icon="takvim" title="Hatırlatma" value={`${s.remindDaysBefore} gün önce`} onPress={() => router.push({ pathname: '/subscriptions/form', params: { id: s.id } })} />
       </Card>
       {s.prices.length ? (
-        <Group title="Fiyat geçmişi" count={`Son ${Math.min(3, s.prices.length)} ödeme`}>
+        <Group title="Fiyat geçmişi" count={`Son ${Math.min(3, s.prices.length)} kayıt`}>
           {s.prices.slice(0, 3).map((p, i) => {
             const prev = s.prices[i + 1];
             const up = prev && prev.amountMinor < p.amountMinor ? Math.round(((p.amountMinor - prev.amountMinor) / prev.amountMinor) * 100) : 0;
@@ -64,7 +71,7 @@ export default function SubscriptionDetail() {
                 key={p.id}
                 icon="abonelik"
                 title={longLocal(p.effectiveDate)}
-                meta={up ? 'Zam' : 'Ödendi'}
+                meta={up ? 'Zam' : prev ? 'Fiyat' : 'Başlangıç fiyatı'}
                 value={price(p.amountMinor)}
                 subValue={up ? `+%${up}` : undefined}
                 subValueColor={colors.warning}

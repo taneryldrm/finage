@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { HeroAmount } from '@/components/amount';
 import { Divider } from '@/components/divider';
@@ -14,6 +14,7 @@ import { Sheet } from '@/components/sheet';
 import { useDb } from '@/db/provider';
 import { categories, wallets } from '@/db/schema';
 import { parseAmount } from '@/domain/money';
+import { askText } from '@/features/prompt/store';
 import { useDraft, type EntryKind } from '@/features/transactions/draft';
 import { dateTimeLabel } from '@/features/transactions/labels';
 import { saveDraft } from '@/features/transactions/save-draft';
@@ -61,14 +62,25 @@ export default function Manual() {
   };
 
   return (
-    <Sheet title="Yeni kayıt" top={40} gap={12}>
+    <Sheet title={draft.editId ? 'Kaydı düzenle' : 'Yeni kayıt'} top={40} gap={12}>
       <Segmented<EntryKind> options={KINDS} value={draft.kind} onChange={(kind) => draft.set({ kind })} />
+      {/* Hero + fields scroll; keypad and Kaydet stay on screen even with large system fonts. */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 12 }} showsVerticalScrollIndicator={false}>
       <View style={{ alignItems: 'center', paddingVertical: 4 }}>
         <HeroAmount value={draft.amount} />
       </View>
       <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.surface, overflow: 'hidden' }}>
         {draft.kind !== 'transfer' ? (
-          <MenuRow icon="kategori" title="Kategori" value={cat[0]?.name ?? 'Seç'} onPress={() => router.push('/add/pick-category')} />
+          <>
+            <MenuRow icon="kategori" title="Kategori" value={cat[0]?.name ?? 'Seç'} onPress={() => router.push('/add/pick-category')} />
+            <Divider />
+            <MenuRow
+              icon="magaza"
+              title="Mağaza"
+              value={draft.merchant ?? 'Ekle'}
+              onPress={() => askText({ title: 'Mağaza', label: 'Mağaza / açıklama', initial: draft.merchant ?? '', placeholder: 'ör. Migros', onSubmit: (v) => useDraft.getState().set({ merchant: v }) })}
+            />
+          </>
         ) : (
           <MenuRow icon="cuzdan" title="Nereye" value={toWal[0]?.name ?? 'Seç'} onPress={() => router.push({ pathname: '/add/pick-wallet', params: { target: 'to' } })} />
         )}
@@ -78,21 +90,28 @@ export default function Manual() {
         <MenuRow icon="takvim" title="Tarih" value={dateTimeLabel(draft.date)} onPress={() => router.push('/add/pick-date')} />
         <Divider />
         <MenuRow icon="kalem" title="Not" value={draft.note || 'Ekle'} onPress={() => router.push('/add/note')} />
-        <Divider />
+        {/* Installments and repeat only apply when creating; editing changes this single entry. */}
+        {draft.editId ? null : (
+          <>
+            <Divider />
         <MenuRow
           icon="kart"
           title="Taksit"
           value={draft.installments > 1 ? `${draft.installments} taksit` : 'Yok'}
-          onPress={draft.kind === 'expense' ? () => draft.set({ installments: [1, 2, 3, 6, 9, 12][([1, 2, 3, 6, 9, 12].indexOf(draft.installments) + 1) % 6] }) : undefined}
+          onPress={draft.kind === 'expense' && draft.repeat === 'none' ? () => draft.set({ installments: [1, 2, 3, 6, 9, 12][([1, 2, 3, 6, 9, 12].indexOf(draft.installments) + 1) % 6] }) : undefined}
         />
         <Divider />
         <MenuRow
           icon="tekrar"
           title="Tekrar"
-          value={{ none: 'Yok', weekly: 'Her hafta', monthly: 'Her ay', yearly: 'Her yıl' }[draft.repeat]}
-          onPress={draft.kind === 'transfer' ? undefined : () => draft.set({ repeat: (['none', 'monthly', 'weekly', 'yearly'] as const)[((['none', 'monthly', 'weekly', 'yearly'] as const).indexOf(draft.repeat) + 1) % 4] })}
+          value={draft.installments > 1 ? 'Taksitte olmaz' : { none: 'Yok', weekly: 'Her hafta', monthly: 'Her ay', yearly: 'Her yıl' }[draft.repeat]}
+          // Installments already repeat monthly; the two can't be combined.
+          onPress={draft.kind === 'transfer' || draft.installments > 1 ? undefined : () => draft.set({ repeat: (['none', 'monthly', 'weekly', 'yearly'] as const)[((['none', 'monthly', 'weekly', 'yearly'] as const).indexOf(draft.repeat) + 1) % 4] })}
         />
+          </>
+        )}
       </View>
+      </ScrollView>
       <View style={{ gap: 6 }}>
         {[0, 1, 2, 3].map((r) => (
           <View key={r} style={{ flexDirection: 'row', gap: 6 }}>
@@ -113,14 +132,13 @@ export default function Manual() {
                 {k === '⌫' ? (
                   <Icon name="sil" size={20} />
                 ) : (
-                  <Text style={{ fontFamily: fonts.medium, fontSize: 22, color: colors.textPrimary }}>{k}</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.medium, fontSize: 22, color: colors.textPrimary }}>{k}</Text>
                 )}
               </Pressable>
             ))}
           </View>
         ))}
       </View>
-      <View style={{ flex: 1 }} />
       <PrimaryButton
         label="Kaydet"
         onPress={() => saveDraft(d, cat[0]?.name)}

@@ -41,7 +41,8 @@ export default function Filter() {
   const [max, setMax] = useState(f.max ? String(f.max / 100) : '');
   const { data: cs } = useLiveQuery(d.select().from(categories).where(and(eq(categories.isHidden, false), eq(categories.kind, 'expense'))).orderBy(asc(categories.sortOrder)));
   const { data: ws } = useLiveQuery(d.select().from(wallets).where(isNull(wallets.archivedAt)).orderBy(asc(wallets.sortOrder)));
-  const months = Array.from({ length: 5 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 3 + i, 1));
+  // Last 12 months up to this one (no future months; earlier years are labelled "Ara 25").
+  const months = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 11 + i, 1));
   const toggle = (list: string[], v: string, set: (l: string[]) => void) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const isNow = month.y === now.getFullYear() && month.m === now.getMonth();
   const input = (value: string, onChange: (v: string) => void, placeholder: string) => (
@@ -58,9 +59,9 @@ export default function Filter() {
   return (
     <Sheet title="Dönem ve filtre" top={130} gap={18}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 18 }} keyboardShouldPersistTaps="handled">
-        <Section title="Dönem" count={String(month.y)}>
+        <Section title="Dönem" count={`${MONTHS_SHORT[month.m]} ${month.y}`}>
           {months.map((m) => (
-            <Chip key={m.toISOString()} label={MONTHS_SHORT[m.getMonth()]} selected={m.getMonth() === month.m && m.getFullYear() === month.y} onPress={() => setMonth({ y: m.getFullYear(), m: m.getMonth() })} />
+            <Chip key={m.toISOString()} label={m.getFullYear() === now.getFullYear() ? MONTHS_SHORT[m.getMonth()] : `${MONTHS_SHORT[m.getMonth()]} ${String(m.getFullYear()).slice(2)}`} selected={m.getMonth() === month.m && m.getFullYear() === month.y} onPress={() => setMonth({ y: m.getFullYear(), m: m.getMonth() })} />
           ))}
         </Section>
         <Section title="Kategori" count={cats.length ? `${cats.length} seçili` : undefined}>

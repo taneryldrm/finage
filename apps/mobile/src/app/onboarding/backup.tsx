@@ -35,7 +35,7 @@ export default function Backup() {
         Telefonun kaybolursa verin kaybolmasın
       </Text>
       <Text style={[type.rowTitle, { color: colors.textSecondary }]}>
-        Finage verini senin {CLOUD} hesabına şifreli olarak yedekler. Finage yedeğinin içeriğini göremez.
+        Finage verini her gün kurtarma kodunla şifreleyip yedekler; telefonunun {CLOUD} yedeği açıksa yedek oraya da taşınır. Finage içeriğini göremez.
       </Text>
       <OptionRow title={CLOUD} subtitle="Önerilen · her gün otomatik" selected onPress={() => {}} />
       <View style={{ flex: 1 }} />

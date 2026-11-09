@@ -7,13 +7,14 @@ import { Hero } from '@/components/hero';
 import { ListRow } from '@/components/list-row';
 import { Page } from '@/components/page';
 import { PrimaryButton } from '@/components/primary-button';
-import { useToast } from '@/components/toast';
 import { TopBar } from '@/components/top-bar';
 import { categoryByKey } from '@/domain/categories';
 import { inflationLens } from '@/domain/insights';
 import { MONTHS, toLocalDate } from '@/domain/period';
 import { useTxLite } from '@/features/coach/use-tx-lite';
 import { fonts, type, useTheme } from '@/theme';
+import { ablative, dative } from '@/domain/tr';
+import { useSetting } from '@/features/settings/use-setting';
 
 const lira = (k: number) => `${Math.round(k / 100).toLocaleString('tr-TR')} ₺`;
 
@@ -34,9 +35,11 @@ export default function Lens() {
   const effects = r.priceEffect + r.qtyEffect || 1;
   const mostlyPrice = r.priceEffect >= r.qtyEffect;
 
-  const vote = () => {
+  const [ratings, setRatings] = useSetting('lens_feedback');
+  const rateKey = `${category}:${prevFrom}`;
+  const vote = async (v: number) => {
     setVoted(true);
-    useToast.getState().show('Teşekkürler, geri bildirimin alındı');
+    await setRatings({ ...ratings, [rateKey]: v });
   };
 
   return (
@@ -71,8 +74,7 @@ export default function Lens() {
         </View>
       ) : null}
       <Text style={[type.rowTitle, { color: colors.textPrimary }]}>
-        Ortalama sepetin {lira(r.prevBasket)}'den {lira(r.curBasket)}'ye {r.curBasket >= r.prevBasket ? 'çıktı' : 'indi'}; alışveriş sayın {Math.abs(r.visitsDiff)}{' '}
-        {r.visitsDiff >= 0 ? 'arttı' : 'azaldı'}. {r.diff > 0 ? (mostlyPrice ? 'Yani artışın çoğu zam kaynaklı.' : 'Yani artışın çoğu daha sık alışverişten.') : ''}
+        {Math.round(r.curBasket / 100) === Math.round(r.prevBasket / 100) ? `Ortalama sepetin aynı kaldı (${lira(r.curBasket)})` : `Ortalama sepetin ${ablative(lira(r.prevBasket))} ${dative(lira(r.curBasket))} ${r.curBasket > r.prevBasket ? 'çıktı' : 'indi'}`}; {r.visitsDiff === 0 ? 'alışveriş sayın aynı kaldı' : `alışveriş sayın ${Math.abs(r.visitsDiff)} ${r.visitsDiff > 0 ? 'arttı' : 'azaldı'}`}. {r.diff > 0 ? (mostlyPrice ? 'Yani artışın çoğu zam kaynaklı.' : 'Yani artışın çoğu daha sık alışverişten.') : ''}
       </Text>
       {r.merchants.length ? (
         <Group title="Mağazalar" count={`${prevM} → ${curM}`}>
@@ -83,7 +85,7 @@ export default function Lens() {
                 key={m.name}
                 icon="kategori"
                 title={m.name}
-                meta={`Sepet ${Math.round(m.prevBasket / 100)} → ${lira(m.curBasket)}`}
+                meta={`Sepet ${lira(m.prevBasket)} → ${lira(m.curBasket)}`}
                 value={`${m.visits} ziyaret`}
                 subValue={pp > 0 ? `+%${pp} fiyat` : m.visitsDiff ? `${m.visitsDiff > 0 ? '+' : ''}${m.visitsDiff} ziyaret` : undefined}
                 subValueColor={pp > 0 ? colors.warning : undefined}
@@ -93,18 +95,21 @@ export default function Lens() {
         </Group>
       ) : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={[type.note, { color: colors.textSecondary }]}>{voted ? 'Teşekkürler!' : 'Bu öneri faydalı mıydı?'}</Text>
-        {!voted ? (
+        <Text style={[type.note, { color: colors.textSecondary }]}>{voted || ratings[rateKey] !== undefined ? 'Teşekkürler!' : 'Bu öneri faydalı mıydı?'}</Text>
+        {!voted && ratings[rateKey] === undefined ? (
           <View style={{ flexDirection: 'row', gap: 16 }}>
-            {['Evet', 'Hayır', 'Bildir'].map((l, k) => (
-              <Pressable key={l} hitSlop={8} onPress={vote}>
+            {(['Evet', 'Hayır', 'Bildir'] as const).map((l, k) => (
+              <Pressable
+                key={l}
+                hitSlop={8}
+                onPress={() => (l === 'Bildir' ? router.push({ pathname: '/settings/feedback', params: { kind: 'bug', text: `Öneri hatalı: ${name} (${prevM} → ${curM})` } }) : vote(l === 'Evet' ? 1 : -1))}>
                 <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: k === 0 ? colors.textPrimary : colors.textSecondary }}>{l}</Text>
               </Pressable>
             ))}
           </View>
         ) : null}
       </View>
-      <PrimaryButton label={`${name}'e limit koy`} onPress={() => router.push('/limits/new')} />
+      <PrimaryButton label={`${dative(name)} limit koy`} onPress={() => router.push({ pathname: '/limits/new', params: { category } })} />
     </Page>
   );
 }

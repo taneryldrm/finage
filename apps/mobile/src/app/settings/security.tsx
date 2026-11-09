@@ -8,15 +8,14 @@ import { Page } from '@/components/page';
 import { SwitchRow } from '@/components/switch';
 import { TopBar } from '@/components/top-bar';
 import { useSetting } from '@/features/settings/use-setting';
+import { biometricLabel } from '@/lib/biometric';
 
 /** SET-04 — Güvenlik. */
 export default function Security() {
   const [lock, setLock] = useSetting('app_lock');
-  const [method, setMethod] = useState('Face ID');
+  const [method, setMethod] = useState('Biyometrik');
   useEffect(() => {
-    LocalAuthentication.supportedAuthenticationTypesAsync().then((t) =>
-      setMethod(t.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION) ? 'Face ID' : t.includes(LocalAuthentication.AuthenticationType.FINGERPRINT) ? 'Parmak izi' : 'Cihaz şifresi'),
-    );
+    biometricLabel().then(setMethod);
   }, []);
   const toggle = async (on: boolean) => {
     if (on) {

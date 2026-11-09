@@ -9,7 +9,7 @@ import { TextAction } from '@/components/text-action';
 import { TopBar } from '@/components/top-bar';
 import { ASSET_GROUPS, STOCK_COLOR, TYPE_ICON, formatQty, pct } from '@/domain/assets';
 import { formatMoney } from '@/domain/money';
-import { MONTHS, MONTHS_SHORT } from '@/domain/period';
+import { MONTHS_SHORT } from '@/domain/period';
 import { useAssets } from '@/features/assets/queries';
 import { type, useTheme } from '@/theme';
 
@@ -21,19 +21,19 @@ export default function Assets() {
   const list = useAssets();
   const total = list.reduce((s, a) => s + a.value, 0);
   const pnl = list.reduce((s, a) => s + a.pnl, 0);
-  const now = new Date();
 
   // Allocation: stocks get their own color inside "Fon ve hisse" (Figma legend: Altın, Fon, Döviz, Kripto, Hisse).
   const slices = [
     ...ASSET_GROUPS.map((g) => ({
       label: g.legend,
       color: g.color,
-      value: list.filter((a) => g.types.includes(a.type) && a.type !== 'stock').reduce((s, a) => s + a.value, 0),
+      share: list.filter((a) => g.types.includes(a.type) && a.type !== 'stock').reduce((s, a) => s + a.value, 0),
     })),
-    { label: 'Hisse', color: STOCK_COLOR, value: list.filter((a) => a.type === 'stock').reduce((s, a) => s + a.value, 0) },
+    { label: 'Hisse', color: STOCK_COLOR, share: list.filter((a) => a.type === 'stock').reduce((s, a) => s + a.value, 0) },
   ]
-    .filter((s) => s.value > 0)
-    .sort((a, b) => b.value - a.value);
+    // `share`, not `value`: Reanimated's babel plugin flags `.value` in inline styles as a shared value.
+    .filter((s) => s.share > 0)
+    .sort((a, b) => b.share - a.share);
   const asOf = list.map((a) => a.priceAsOf).filter(Boolean).sort().pop();
 
   return (
@@ -41,7 +41,7 @@ export default function Assets() {
       <TopBar title="Varlıklar" right={<TextAction label="Ekle" onPress={() => router.push('/assets/new')} />} />
       <Hero
         value={total}
-        label={`${MONTHS[now.getMonth()]} ${now.getFullYear()}`}
+        label="Bugün"
         strong="Toplam varlık"
         sub={list.length ? `${pnl >= 0 ? '+' : '−'}${lira(Math.abs(pnl))} kâr` : 'Altın, döviz, fon, hisse ve kripto'}
         subColor={list.length ? (pnl >= 0 ? colors.income : colors.brandStrong) : undefined}
@@ -50,7 +50,7 @@ export default function Assets() {
         <View style={{ gap: 14, padding: 16, borderRadius: 12, backgroundColor: colors.surface, boxShadow: '0px 1px 2px rgba(0,0,0,0.05)' }}>
           <View style={{ flexDirection: 'row', gap: 2, height: 10, borderRadius: 6, overflow: 'hidden' }}>
             {slices.map((s) => (
-              <View key={s.label} style={{ flex: s.value, backgroundColor: s.color }} />
+              <View key={s.label} style={{ flex: s.share, backgroundColor: s.color }} />
             ))}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 8 }}>
@@ -58,7 +58,7 @@ export default function Assets() {
               <View key={s.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s.color }} />
                 <Text style={[type.note, { color: colors.textSecondary }]}>
-                  {s.label} %{Math.round((s.value / total) * 100)}
+                  {s.label} %{Math.round((s.share / total) * 100)}
                 </Text>
               </View>
             ))}

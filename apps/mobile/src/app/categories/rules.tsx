@@ -33,7 +33,7 @@ export default function Rules() {
               meta={`→ ${category ?? '?'} · ${r.hits} kez kullanıldı`}
               value="Sil"
               valueColor={colors.brandStrong}
-              onPress={() => d.delete(merchantRules).where(eq(merchantRules.id, r.id))}
+              onPress={async () => { await d.delete(merchantRules).where(eq(merchantRules.id, r.id)); }}
             />
           ))}
         </Group>

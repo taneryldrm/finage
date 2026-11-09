@@ -11,7 +11,8 @@ export default function First() {
   const d = useDb();
   const { table, path, nth = '0' } = useLocalSearchParams<{ table: string; path: string; nth?: string }>();
   useEffect(() => {
-    const t = (schema as Record<string, any>)[table];
+    const t = table ? (schema as Record<string, any>)[table] : undefined;
+    if (!__DEV__ || !t || !path) return void router.replace('/home');
     const q = 'deletedAt' in t ? d.select().from(t).where(isNull(t.deletedAt)) : d.select().from(t);
     q.then((rows: Record<string, any>[]) => {
       const row = rows[Number(nth)];

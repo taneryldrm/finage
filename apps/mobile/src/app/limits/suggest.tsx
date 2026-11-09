@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
@@ -12,15 +12,19 @@ import { SecondaryButton } from '@/components/secondary-button';
 import { useToast } from '@/components/toast';
 import { TopBar } from '@/components/top-bar';
 import { useDb } from '@/db/provider';
-import { goals, limits } from '@/db/schema';
+import { goals, limits, transactions } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
 import { useCategoryAverages, useExpenseCategories, useLimits } from '@/features/limits/queries';
 import { uuidv7 } from '@/lib/id';
 import { type, useTheme } from '@/theme';
 
 const lira = (k: number) => formatMoney(k, { cents: false });
-/** Suggested limit: 5% under the 3-month average, rounded up to 100 ₺ (numbers are computed here, docs/05 ADR-C). */
-const suggest = (avg: number) => Math.ceil((avg * 0.95) / 10000) * 10000;
+const up100 = (k: number) => Math.ceil(k / 10000) * 10000;
+/**
+ * Suggested limit: 5% under the 3-month average, but never at or below what is already spent this period
+ * (then at least +10%), rounded up to 100 ₺ (numbers are computed here, docs/05 ADR-C).
+ */
+const suggest = (avg: number, spent: number) => Math.max(up100(avg * 0.95), spent > 0 ? up100(spent * 1.1) : 0);
 
 /** LIM-03 — Limit önerisi. */
 export default function LimitSuggest() {
@@ -30,12 +34,21 @@ export default function LimitSuggest() {
   const cats = useExpenseCategories();
   const { list, key } = useLimits();
   const { data: goal } = useLiveQuery(d.select().from(goals).where(and(eq(goals.status, 'active'), isNull(goals.deletedAt))).limit(1));
+  const { data: spentRows } = useLiveQuery(
+    d
+      .select({ categoryId: transactions.categoryId, total: sql<number>`sum(${transactions.amountBaseMinor})` })
+      .from(transactions)
+      .where(and(eq(transactions.periodKey, key), eq(transactions.type, 'expense'), isNull(transactions.deletedAt)))
+      .groupBy(transactions.categoryId),
+    [key],
+  );
+  const spentOf = (id: string) => spentRows.find((r) => r.categoryId === id)?.total ?? 0;
   const items = cats
-    .map((c) => ({ c, avg: avgs.get(c.id) ?? 0 }))
+    .map((c) => ({ c, avg: avgs.get(c.id) ?? 0, spent: spentOf(c.id) }))
     .filter((x) => x.avg > 0)
     .sort((a, b) => b.avg - a.avg)
     .slice(0, 5)
-    .map((x) => ({ ...x, s: suggest(x.avg) }));
+    .map((x) => ({ ...x, s: suggest(x.avg, x.spent) }));
   const total = items.reduce((s, x) => s + x.s, 0);
   const saved = items.reduce((s, x) => s + (x.avg - x.s), 0);
 
@@ -56,7 +69,7 @@ export default function LimitSuggest() {
       {items.length ? (
         <Group title="Finage önerisi" count={`${items.length} kategori`}>
           {items.map((x) => (
-            <ListRow key={x.c.id} icon="kategori" title={x.c.name} meta={`Son 3 ay: ${lira(x.avg)}`} value={lira(x.s)} subValue={x.avg - x.s > 0 ? `−${lira(x.avg - x.s)}` : undefined} />
+            <ListRow key={x.c.id} icon="kategori" title={x.c.name} meta={x.spent * 1.1 > x.avg * 0.95 ? `Bu dönem şimdiden ${lira(x.spent)} · 3 ay ort. ${lira(x.avg)}` : `3 ay ortalaması: ${lira(x.avg)}`} value={lira(x.s)} subValue={x.avg - x.s > 0 ? `−${lira(x.avg - x.s)}` : undefined} />
           ))}
         </Group>
       ) : (

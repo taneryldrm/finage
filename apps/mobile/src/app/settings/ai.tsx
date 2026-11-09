@@ -29,7 +29,9 @@ export default function AiPrivacy() {
   const { data: me } = useLiveQuery(d.select().from(profile).where(eq(profile.id, 'me')));
   const [p, setP] = useSetting('privacy');
   const ai = me[0]?.aiConsent ?? false;
-  const setAi = (v: boolean) => d.update(profile).set({ aiConsent: v, aiConsentAt: v ? new Date().toISOString() : null }).where(eq(profile.id, 'me'));
+  const setAi = async (v: boolean) => {
+    await d.update(profile).set({ aiConsent: v, aiConsentAt: v ? new Date().toISOString() : null }).where(eq(profile.id, 'me'));
+  };
   return (
     <Page>
       <TopBar title="AI ve gizlilik" />

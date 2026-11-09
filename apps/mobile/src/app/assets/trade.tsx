@@ -2,7 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Divider } from '@/components/divider';
 import { MenuRow } from '@/components/menu-row';
@@ -12,10 +12,13 @@ import { Sheet } from '@/components/sheet';
 import { TextField } from '@/components/text-field';
 import { useDb } from '@/db/provider';
 import { assets, assetTrades, prices, wallets } from '@/db/schema';
-import { catalogByCode, parseQty, QTY, type AssetType } from '@/domain/assets';
+import { catalogByCode, formatQty, parseQty, QTY, type AssetType } from '@/domain/assets';
+import { syncPrices } from '@/features/assets/price-sync';
+import { useAssets } from '@/features/assets/queries';
 import { parseAmount, splitMoney } from '@/domain/money';
 import { MONTHS_SHORT, toLocalDate } from '@/domain/period';
 import { useDraft } from '@/features/transactions/draft';
+import { recordWalletMove } from '@/features/transactions/service';
 import { dateTimeLabel } from '@/features/transactions/labels';
 import { uuidv7 } from '@/lib/id';
 import { type, useTheme } from '@/theme';
@@ -40,18 +43,22 @@ export default function Trade() {
 
   useEffect(() => {
     useDraft.getState().reset({ walletId: null, date: new Date() });
-  }, []);
+    syncPrices(d, { codes: [params.code] }); // fresh price for the unit-price field
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (latest && !price) setPrice(priceInput(latest.priceMinor));
   }, [latest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const q = parseQty(qty);
+  // Selling more than is held would leave a negative (and then hidden) position.
+  const held = useAssets().find((a) => a.code === params.code)?.qty ?? 0;
+  const overSell = side === 'sell' && !!q && q > held;
   const p = parseAmount(price);
   const total = q && p ? Math.round((q / QTY) * p) : 0;
   const { whole, fraction } = splitMoney(total);
 
   const save = async () => {
-    if (!q || !p) return;
+    if (!q || !p || overSell) return;
     let [asset] = await d.select().from(assets).where(and(eq(assets.code, params.code), isNull(assets.deletedAt)));
     if (!asset) {
       const type: AssetType = item?.type ?? (params.type as AssetType) ?? 'other';
@@ -62,6 +69,8 @@ export default function Trade() {
       await d.update(assets).set({ manualPriceMinor: p }).where(eq(assets.id, asset.id));
     }
     await d.insert(assetTrades).values({ id: uuidv7(), assetId: asset.id, side, qty: q, unitPriceMinor: p, walletId, localDate: toLocalDate(date) });
+    if (walletId && total > 0)
+      await recordWalletMove(d, { walletId, amount: total, direction: side === 'buy' ? 'out' : 'in', title: `${asset.name} ${side === 'buy' ? 'alımı' : 'satışı'}`, systemKey: side === 'buy' ? 'transfer' : 'adjustment', date });
     router.dismissTo({ pathname: '/assets/[id]', params: { id: asset.id } });
   };
 
@@ -70,6 +79,18 @@ export default function Trade() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 14 }} keyboardShouldPersistTaps="handled">
         <Segmented<'buy' | 'sell'> options={[{ value: 'buy', label: 'Al' }, { value: 'sell', label: 'Sat' }]} value={side} onChange={setSide} />
         <TextField label={unitLabel === 'gr' ? 'Miktar' : 'Adet'} value={qty} onChangeText={setQty} keyboardType="decimal-pad" suffix={unitLabel} placeholder="0" autoFocus />
+        {side === 'sell' ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={[type.meta, { color: overSell ? colors.brandStrong : colors.textSecondary }]}>
+              {held > 0 ? `Elinde ${formatQty(held)} ${unitLabel}${overSell ? ' · daha fazlası satılamaz' : ''}` : 'Elinde bu varlıktan yok'}
+            </Text>
+            {held > 0 ? (
+              <Pressable hitSlop={8} onPress={() => setQty(formatQty(held))}>
+                <Text style={[type.meta, { color: colors.textPrimary }]}>Tümünü sat</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         <TextField label="Birim fiyat" value={price} onChangeText={setPrice} keyboardType="decimal-pad" suffix="₺" placeholder="0,00" />
         {latest ? (
           <Text style={[type.meta, { color: colors.textSecondary }]}>
@@ -89,7 +110,7 @@ export default function Trade() {
           </View>
         </View>
       </ScrollView>
-      <PrimaryButton label="Kaydet" onPress={save} disabled={!q || !p} />
+      <PrimaryButton label="Kaydet" onPress={save} disabled={!q || !p || overSell} />
     </Sheet>
   );
 }

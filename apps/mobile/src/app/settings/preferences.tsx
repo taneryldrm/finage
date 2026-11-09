@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { DayGrid } from '@/components/day-grid';
 import { Card } from '@/components/group';
@@ -12,6 +12,8 @@ import { SwitchRow } from '@/components/switch';
 import { TopBar } from '@/components/top-bar';
 import { useDb } from '@/db/provider';
 import { profile } from '@/db/schema';
+import { askText } from '@/features/prompt/store';
+import { rekeyPeriods } from '@/features/transactions/service';
 import { useSetting } from '@/features/settings/use-setting';
 import { type, useTheme } from '@/theme';
 
@@ -26,13 +28,15 @@ export default function Preferences() {
   const [theme, setTheme] = useSetting('theme');
   const [haptics, setHaptics] = useSetting('haptics');
   const [picking, setPicking] = useState<'payday' | 'start' | null>(null);
-  const update = (patch: Partial<typeof profile.$inferInsert>) => d.update(profile).set({ ...patch, updatedAt: new Date().toISOString() }).where(eq(profile.id, 'me'));
+  const update = async (patch: Partial<typeof profile.$inferInsert>) => {
+    await d.update(profile).set({ ...patch, updatedAt: new Date().toISOString() }).where(eq(profile.id, 'me'));
+  };
   if (!p) return null;
   return (
     <Page>
       <TopBar title="Tercihler" />
       <Card>
-        <MenuRow icon="kisi" title="Adın" value={p.displayName ?? 'Ekle'} onPress={() => Alert.prompt?.('Adın', undefined, (v) => update({ displayName: v.trim() || null }), 'plain-text', p.displayName ?? '')} />
+        <MenuRow icon="kisi" title="Adın" value={p.displayName ?? 'Ekle'} onPress={() => askText({ title: 'Adın', initial: p.displayName ?? '', onSubmit: (v) => update({ displayName: v }) })} />
         <Divider />
         <MenuRow icon="doviz" title="Ana para birimi" value={p.baseCurrency} chevron={false} />
         <Divider />
@@ -46,7 +50,7 @@ export default function Preferences() {
         <DayGrid
           value={picking === 'payday' ? p.payday : p.monthStartDay}
           onChange={(v) => {
-            update(picking === 'payday' ? { payday: v } : { monthStartDay: v });
+            update(picking === 'payday' ? { payday: v } : { monthStartDay: v }).then(() => (picking === 'start' ? rekeyPeriods(d, v) : 0));
             setPicking(null);
           }}
         />

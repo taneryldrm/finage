@@ -3,16 +3,23 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
 import { useDb } from '@/db/provider';
 import { transactions, wallets } from '@/db/schema';
+import { toLocalDate } from '@/domain/period';
 
-export type WalletWithBalance = typeof wallets.$inferSelect & { balance: number };
+/**
+ * `balance` counts only what happened up to today; `pending` is the net effect of future-dated rows
+ * (installments, scheduled entries). Credit-card limit usage should look at `balance + pending`.
+ */
+export type WalletWithBalance = typeof wallets.$inferSelect & { balance: number; pending: number };
 
 /** Balance = initial + income − expense − transfers out + transfers in ± adjustments (docs/07 §3). */
 export function useWalletsWithBalance() {
   const d = useDb();
   const { data: ws } = useLiveQuery(d.select().from(wallets).where(isNull(wallets.archivedAt)).orderBy(asc(wallets.sortOrder)));
+  const today = toLocalDate(new Date());
   const { data: flows } = useLiveQuery(
     d
       .select({
+        future: sql<number>`(${transactions.localDate} > ${today})`,
         walletId: transactions.walletId,
         toWalletId: transactions.toWalletId,
         type: transactions.type,
@@ -21,11 +28,14 @@ export function useWalletsWithBalance() {
       })
       .from(transactions)
       .where(isNull(transactions.deletedAt))
-      .groupBy(transactions.walletId, transactions.toWalletId, transactions.type),
+      .groupBy(transactions.walletId, transactions.toWalletId, transactions.type, sql`(${transactions.localDate} > ${today})`),
+    [today],
   );
   const delta = new Map<string, number>();
-  const add = (id: string | null, v: number) => id && delta.set(id, (delta.get(id) ?? 0) + v);
+  const later = new Map<string, number>();
   for (const f of flows) {
+    const target = f.future ? later : delta;
+    const add = (id: string | null, v: number) => id && target.set(id, (target.get(id) ?? 0) + v);
     if (f.type === 'income' || f.type === 'adjustment') add(f.walletId, f.amount);
     else if (f.type === 'expense') add(f.walletId, -f.amount);
     else if (f.type === 'transfer') {
@@ -33,5 +43,5 @@ export function useWalletsWithBalance() {
       add(f.toWalletId, f.toAmount);
     }
   }
-  return ws.map((w) => ({ ...w, balance: w.initialBalanceMinor + (delta.get(w.id) ?? 0) })) as WalletWithBalance[];
+  return ws.map((w) => ({ ...w, balance: w.initialBalanceMinor + (delta.get(w.id) ?? 0), pending: later.get(w.id) ?? 0 })) as WalletWithBalance[];
 }

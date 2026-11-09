@@ -43,7 +43,7 @@ export default function ShareCard() {
           <Text style={[type.heroSub, { color: colors.textSecondary }]}>biriktirdim</Text>
           <View style={{ height: 80 }} />
           <Logo size={20} />
-          <Text style={[type.meta, { color: colors.textSecondary, fontFamily: fonts.medium }]}>Harcamalarını yaz, Finage biriktirsin.</Text>
+          <Text style={[type.meta, { color: colors.textSecondary, fontFamily: fonts.medium, textAlign: 'center', alignSelf: 'stretch' }]}>Harcamalarını yaz, Finage biriktirsin.</Text>
         </View>
       </View>
       <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle, overflow: 'hidden' }}>

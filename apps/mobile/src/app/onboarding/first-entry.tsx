@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { HeroAmount } from '@/components/amount';
 import { Chip } from '@/components/chip';
@@ -40,7 +40,7 @@ export default function FirstEntry() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Screen style={{ gap: 16 }}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16 }} keyboardShouldPersistTaps="handled">
           <View style={{ height: 30 }} />

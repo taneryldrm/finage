@@ -5,7 +5,6 @@ import { Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/primary-button';
 import { Screen } from '@/components/screen';
 import { TextButton } from '@/components/text-button';
-import { ToastHost } from '@/components/toast';
 import { useOnboarding } from '@/features/onboarding/store';
 import { fonts, type, useTheme } from '@/theme';
 
@@ -63,7 +62,6 @@ export default function NotificationsPermission() {
         <PrimaryButton label="Bildirimlere izin ver" onPress={ask} />
         <TextButton label="Şimdi değil" onPress={next} />
       </Screen>
-      <ToastHost bottom={140} />
     </View>
   );
 }

@@ -27,7 +27,7 @@ export function usePeriodData(now = new Date()) {
   const monthStartDay = me[0]?.monthStartDay ?? 1;
   const key = periodKey(now, monthStartDay);
 
-  const { data: rows } = useLiveQuery(
+  const { data: rows, updatedAt: rowsAt } = useLiveQuery(
     d
       .select({
         id: transactions.id,
@@ -78,14 +78,17 @@ export function usePeriodData(now = new Date()) {
   const end = periodEnd(now, monthStartDay);
   const payday = me[0]?.payday ?? null;
   const daysLeft = Math.max(1, payday ? daysBetween(now, nextDayOfMonth(payday, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) + 0 : daysBetween(now, end));
-  const daysPassed = Math.max(1, daysBetween(start, now) + 1);
+  // A past period (filter) is complete: average over all its days, not up to the 15th used to pick it.
+  const isPast = end.getTime() <= Date.now();
+  const daysPassed = Math.max(1, isPast ? daysBetween(start, end) : daysBetween(start, now) + 1);
   const remaining = income - expense;
 
   return {
-    ready: me.length > 0,
+    // Both the profile and the period rows must have loaded once; before that the screen must not show 0 ₺.
+    ready: me.length > 0 && rowsAt !== undefined,
     endDate: end.toISOString(),
     hasPayday: me[0]?.payday != null,
-    label: periodLabel(start),
+    label: periodLabel(start, monthStartDay),
     txs,
     income,
     expense,

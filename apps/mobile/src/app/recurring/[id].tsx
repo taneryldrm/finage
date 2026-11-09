@@ -18,6 +18,7 @@ import { FREQ_LABEL } from '@/domain/recurring';
 import { longLocal } from '@/features/debts/labels';
 import { useRules } from '@/features/recurring/queries';
 import { useTheme } from '@/theme';
+import { possessive } from '@/domain/tr';
 
 /** TRX-06 — Tekrar kuralı. */
 export default function RecurringRule() {
@@ -36,7 +37,10 @@ export default function RecurringRule() {
     [r?.t.merchant, r?.t.amount],
   );
   if (!r) return <View style={{ flex: 1, backgroundColor: colors.canvas }} />;
-  const set = (p: Partial<typeof recurringRules.$inferInsert>) => d.update(recurringRules).set({ ...p, updatedAt: new Date().toISOString() }).where(eq(recurringRules.id, r.id));
+  // Drizzle queries are lazy: they only run when awaited.
+  const set = async (p: Partial<typeof recurringRules.$inferInsert>) => {
+    await d.update(recurringRules).set({ ...p, updatedAt: new Date().toISOString() }).where(eq(recurringRules.id, r.id));
+  };
 
   return (
     <Page>
@@ -45,7 +49,7 @@ export default function RecurringRule() {
       <Card>
         <MenuRow icon="tekrar" title="Sıklık" value={FREQ_LABEL[r.frequency]} onPress={() => set({ frequency: r.frequency === 'monthly' ? 'weekly' : r.frequency === 'weekly' ? 'yearly' : 'monthly' })} />
         <Divider />
-        <MenuRow icon="takvim" title="Gün" value={r.frequency === 'monthly' ? `Ayın ${fromLocalDate(r.anchorDate).getDate()}'i` : longLocal(r.nextRunDate)} chevron={false} />
+        <MenuRow icon="takvim" title="Gün" value={r.frequency === 'monthly' ? `Ayın ${possessive(String(fromLocalDate(r.anchorDate).getDate()))}` : longLocal(r.nextRunDate)} chevron={false} />
         <Divider />
         <MenuRow icon="cuzdan" title="Cüzdan" value={wal[0]?.name ?? '—'} chevron={false} />
         <Divider />

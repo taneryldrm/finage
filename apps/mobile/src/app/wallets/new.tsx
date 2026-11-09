@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, count, eq, isNull, or } from 'drizzle-orm';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -8,10 +8,12 @@ import { Divider } from '@/components/divider';
 import { Icon, type IconName } from '@/components/icon';
 import { MenuRow } from '@/components/menu-row';
 import { PrimaryButton } from '@/components/primary-button';
+import { SecondaryButton } from '@/components/secondary-button';
+import { confirmDelete } from '@/lib/confirm';
 import { Sheet } from '@/components/sheet';
 import { TextField } from '@/components/text-field';
 import { useDb } from '@/db/provider';
-import { wallets } from '@/db/schema';
+import { transactions, wallets } from '@/db/schema';
 import { parseAmount } from '@/domain/money';
 import type { WalletType } from '@/domain/wallets';
 import { uuidv7 } from '@/lib/id';
@@ -60,7 +62,8 @@ export default function NewWallet() {
       dueDay: card ? dueDay : null,
       updatedAt: new Date().toISOString(),
     };
-    if (id) await d.update(wallets).set(row).where(eq(wallets.id, id));
+    // Cash/bank: the amount field is the opening balance, so editing it must update it too. Cards keep their opening debt.
+    if (id) await d.update(wallets).set(card ? row : { ...row, initialBalanceMinor: value }).where(eq(wallets.id, id));
     else await d.insert(wallets).values({ ...row, id: uuidv7(), initialBalanceMinor: card ? 0 : value, sortOrder: Date.now() % 100000 });
     router.back();
   };
@@ -125,6 +128,22 @@ export default function NewWallet() {
         ) : null}
       </ScrollView>
       <PrimaryButton label="Kaydet" onPress={save} disabled={!name.trim()} />
+      {id ? (
+        <View style={{ flexDirection: 'row' }}>
+          <SecondaryButton
+            label="Cüzdanı sil"
+            tone="danger"
+            onPress={async () => {
+              const [{ n }] = await d.select({ n: count() }).from(transactions).where(and(isNull(transactions.deletedAt), or(eq(transactions.walletId, id), eq(transactions.toWalletId, id))));
+              const ok = await confirmDelete('Cüzdanı sil', n ? `${n} işlem kayıtlarda kalır ama bu cüzdan listelerden kalkar. 30 gün içinde Son silinenler'den geri getirebilirsin.` : "30 gün içinde Son silinenler'den geri getirebilirsin.");
+              if (!ok) return;
+              // archivedAt hides it from every wallet list; deletedAt puts it in Son silinenler.
+              await d.update(wallets).set({ deletedAt: new Date().toISOString(), archivedAt: new Date().toISOString() }).where(eq(wallets.id, id));
+              router.dismissTo('/wallets');
+            }}
+          />
+        </View>
+      ) : null}
     </Sheet>
   );
 }

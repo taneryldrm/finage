@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
+
+import { PRICES, yearlyOffer } from '@/features/premium/store';
 import { Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -61,18 +63,18 @@ export default function Trial() {
       <View style={{ gap: 8 }}>
         <OptionRow
           title="Yıllık"
-          subtitle="İlk yıl · sonra 799,99 ₺ · 7 gün ücretsiz"
-          value="399,99 ₺"
+          subtitle={yearlyOffer().subtitle}
+          value={yearlyOffer().value}
           selected={plan === 'yearly'}
           onPress={() => setPlan('yearly')}
         />
-        <OptionRow title="Aylık" value="99,99 ₺" selected={plan === 'monthly'} onPress={() => setPlan('monthly')} />
+        <OptionRow title="Aylık" value={PRICES.monthly} selected={plan === 'monthly'} onPress={() => setPlan('monthly')} />
       </View>
       <PrimaryButton label={plan === 'yearly' ? '7 gün ücretsiz dene' : 'Abone ol'} onPress={finish} />
       <Text style={[type.meta, { color: colors.textSecondary, textAlign: 'center' }]}>
         {plan === 'yearly'
-          ? 'Deneme bitince yıllık 399,99 ₺ alınır, sonraki yıl 799,99 ₺ olarak yenilenir. İstediğin zaman iptal edebilirsin.'
-          : 'Her ay 99,99 ₺ olarak yenilenir. İstediğin zaman iptal edebilirsin.'}
+          ? yearlyOffer().legal
+          : `Her ay ${PRICES.monthly} olarak yenilenir. İstediğin zaman iptal edebilirsin.`}
       </Text>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>
         <Pressable hitSlop={8} onPress={() => {}}>

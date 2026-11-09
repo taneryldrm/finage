@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, lte, ne } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
 import { useDb } from '@/db/provider';
@@ -24,12 +24,23 @@ export function useSubscriptions() {
 export function useDetected() {
   const d = useDb();
   const since = toLocalDate(new Date(new Date().getFullYear(), new Date().getMonth() - 4, 1));
+  const today = toLocalDate(new Date());
   const { data: txs } = useLiveQuery(
     d
       .select({ merchant: transactions.merchantNormalized, amount: transactions.amountBaseMinor, localDate: transactions.localDate, walletName: wallets.name })
       .from(transactions)
       .leftJoin(wallets, eq(wallets.id, transactions.walletId))
-      .where(and(eq(transactions.type, 'expense'), isNull(transactions.deletedAt), gte(transactions.localDate, since))),
+      .where(
+        and(
+          eq(transactions.type, 'expense'),
+          isNull(transactions.deletedAt),
+          gte(transactions.localDate, since),
+          // Installments repeat monthly by design and future rows have not been paid: neither is a subscription signal.
+          isNull(transactions.installmentPlanId),
+          lte(transactions.localDate, today),
+        ),
+      ),
+    [today],
   );
   const { data: subs } = useLiveQuery(d.select({ m: subscriptions.merchantNormalized }).from(subscriptions));
   return detectSubscriptions(txs, new Set(subs.map((s) => s.m.toLocaleLowerCase('tr-TR'))));

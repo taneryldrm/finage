@@ -15,6 +15,7 @@ import { dayMonth } from '@/domain/wallets';
 import { useDetected } from '@/features/subscriptions/queries';
 import { uuidv7 } from '@/lib/id';
 import { type, useTheme } from '@/theme';
+import { dative } from '@/domain/tr';
 
 /** SUB-04 — Abonelik tespiti. */
 export default function Detect() {
@@ -22,7 +23,14 @@ export default function Detect() {
   const d = useDb();
   const { merchant } = useLocalSearchParams<{ merchant: string }>();
   const x = useDetected().find((y) => y.merchant === merchant);
-  if (!x) return null;
+  if (!x)
+    // Opened without a valid candidate (stale link, already tracked): say so instead of a blank screen.
+    return (
+      <Sheet title="Abonelik önerisi">
+        <Text style={[type.rowTitle, { color: colors.textSecondary }]}>Bu öneri artık geçerli değil; abonelik zaten takipte ya da yok sayılmış olabilir.</Text>
+        <PrimaryButton label="Tamam" onPress={() => router.back()} />
+      </Sheet>
+    );
   const ignore = async () => {
     const existing = await d.select().from(subscriptions).where(and(eq(subscriptions.merchantNormalized, x.merchant)));
     if (!existing.length)
@@ -48,7 +56,7 @@ export default function Detect() {
   return (
     <Sheet title="Abonelik olabilir mi?">
       <Text style={[type.rowTitle, { color: colors.textPrimary }]}>
-        {x.merchant}&apos;e son {x.count} ayda her ay ~{formatMoney(x.avg, { cents: false })} ödemişsin. Abonelik olarak takip edeyim mi?
+        {dative(x.merchant)} son {x.count} ayda her ay ~{formatMoney(x.avg, { cents: false })} ödemişsin. Abonelik olarak takip edeyim mi?
       </Text>
       <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.surface, overflow: 'hidden' }}>
         {x.txs.map((t, i) => (

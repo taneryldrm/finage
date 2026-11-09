@@ -1,6 +1,7 @@
 import { DEFAULT_CATEGORIES } from './categories';
 import type { TxLite } from './insights';
 import { MONTHS, MONTHS_SHORT, toLocalDate } from './period';
+import { locative } from './tr';
 
 /**
  * On-device answers for common questions (docs/05 "Finage'a Sor" tools run on the device).
@@ -14,7 +15,7 @@ const norm = (s: string) => s.toLocaleLowerCase('tr-TR');
 function range(q: string, now: Date): { from: string; to: string; label: string; month: number } {
   const y = now.getFullYear();
   const m = now.getMonth();
-  if (/geçen ay/.test(q)) return { from: toLocalDate(new Date(y, m - 1, 1)), to: toLocalDate(new Date(y, m, 1)), label: `${MONTHS[(m + 11) % 12]}'de`, month: m - 1 };
+  if (/geçen ay/.test(q)) return { from: toLocalDate(new Date(y, m - 1, 1)), to: toLocalDate(new Date(y, m, 1)), label: locative(MONTHS[(m + 11) % 12]), month: m - 1 };
   if (/bu hafta/.test(q)) {
     const day = (now.getDay() + 6) % 7;
     return { from: toLocalDate(new Date(y, m, now.getDate() - day)), to: toLocalDate(new Date(y, m, now.getDate() + 1)), label: 'Bu hafta', month: m };
@@ -22,8 +23,14 @@ function range(q: string, now: Date): { from: string; to: string; label: string;
   return { from: toLocalDate(new Date(y, m, 1)), to: toLocalDate(new Date(y, m + 1, 1)), label: 'Bu ay', month: m };
 }
 
+/** Topics the local spending answers cannot cover — these go to the AI (with tools) instead of a wrong spending total. */
+const NOT_SPENDING = /varlık|altın|gümüş|dolar|euro|sterlin|döviz|hisse|fon|kripto|bitcoin|yatırım|net değer|net varlı|hedef|birikim|abonelik|limit|borç|alacak|kredi kartı|taksit|maaş|gelir|kazan|etti|değer/;
+/** Local answers are only for spending questions ("ne kadar harcadım", "en çok nereye", "kafeye ne kadar verdim"). */
+const SPENDING = /harca|ödedim|verdim|gitti|masraf|para çıktı|neye|nereye/;
+
 export function answerLocally(question: string, txs: TxLite[], now = new Date()): Answer | null {
   const q = norm(question);
+  if (NOT_SPENDING.test(q) || !SPENDING.test(q)) return null;
   const r = range(q, now);
   const exp = txs.filter((t) => t.type === 'expense');
   const inR = (t: TxLite, from = r.from, to = r.to) => t.localDate >= from && t.localDate < to;
@@ -53,10 +60,13 @@ export function answerLocally(question: string, txs: TxLite[], now = new Date())
       const to = toLocalDate(new Date(d.getFullYear(), d.getMonth() + 1, 1));
       return { label: MONTHS_SHORT[d.getMonth()], value: exp.filter((t) => inR(t, from, to) && pred(t)).reduce((s, t) => s + t.amount, 0), current: b === 0 };
     });
-    const prev = months[1].value;
+    // This month is still running: compare with the same share of last month.
+    const running = r.month === now.getMonth() && r.label === 'Bu ay';
+    const frac = running ? now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() : 1;
+    const prev = months[1].value * frac;
     const diff = prev ? Math.round(((total - prev) / prev) * 100) : null;
     return {
-      text: `${r.label} ${merchant || cat ? `${name} için ` : ''}${lira(total)} harcadın${list.length ? `, ${list.length} işlem` : ''}.${diff !== null && /ay/.test(r.label + q) ? ` Bir önceki aya göre %${Math.abs(diff)} ${diff >= 0 ? 'fazla' : 'az'}.` : ''}`,
+      text: `${r.label} ${merchant || cat ? `${name} için ` : ''}${lira(total)} harcadın${list.length ? `, ${list.length} işlem` : ''}.${diff !== null && /ay/.test(r.label + q) ? ` ${running ? 'Geçen ayın aynı dönemine' : 'Bir önceki aya'} göre %${Math.abs(diff)} ${diff >= 0 ? 'fazla' : 'az'}.` : ''}`,
       chart: { title: `${merchant ?? cat?.name ?? 'Toplam'} · son 3 ay`, bars: months },
     };
   }

@@ -1,8 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { Divider } from '@/components/divider';
 import { MenuRow } from '@/components/menu-row';
@@ -11,14 +11,14 @@ import { Segmented } from '@/components/segmented';
 import { Sheet } from '@/components/sheet';
 import { TextField } from '@/components/text-field';
 import { useDb } from '@/db/provider';
-import { categories, subscriptionPrices, subscriptions, wallets } from '@/db/schema';
+import { categories, subscriptionPrices, subscriptions, transactions, wallets } from '@/db/schema';
 import { parseAmount } from '@/domain/money';
 import { fromLocalDate, toLocalDate } from '@/domain/period';
 import { SERVICES, type Cycle } from '@/domain/subscriptions';
 import { fullLocal } from '@/features/debts/labels';
 import { useDraft } from '@/features/transactions/draft';
 import { uuidv7 } from '@/lib/id';
-import { useTheme } from '@/theme';
+import { type, useTheme } from '@/theme';
 
 /** Abonelik formu (SUB-03 → Ekle / Elle ekle, SUB-02 → Düzenle). */
 export default function SubscriptionForm() {
@@ -36,6 +36,20 @@ export default function SubscriptionForm() {
 
   useEffect(() => {
     useDraft.getState().reset({ walletId: null, dueDate: nextParam ? fromLocalDate(nextParam) : null });
+    // Catalog pick: suggest the amount and next date from the user's own last payment to that service (no guessed prices).
+    if (!id && preset && !amountParam) {
+      d.select({ amount: transactions.amountMinor, date: transactions.localDate, walletId: transactions.walletId })
+        .from(transactions)
+        .where(and(isNull(transactions.deletedAt), eq(transactions.type, 'expense'), sql`lower(${transactions.merchantNormalized}) = lower(${preset.name})`))
+        .orderBy(desc(transactions.localDate))
+        .limit(1)
+        .then(([t]) => {
+          if (!t) return;
+          setAmount((t.amount / 100).toString().replace('.', ','));
+          const last = fromLocalDate(t.date);
+          useDraft.getState().set({ walletId: t.walletId, dueDate: new Date(last.getFullYear(), last.getMonth() + 1, last.getDate()) });
+        });
+    }
     if (!id) return;
     d.select().from(subscriptions).where(eq(subscriptions.id, id)).then(([s]) => {
       if (!s) return;
@@ -101,7 +115,8 @@ export default function SubscriptionForm() {
           <MenuRow icon="zil" title="Hatırlatma" value={`${remind} gün önce`} onPress={() => setRemind(remind >= 7 ? 1 : remind + 1)} />
         </View>
       </ScrollView>
-      <PrimaryButton label="Kaydet" onPress={save} disabled={!name.trim() || !parseAmount(amount)} />
+      {!next ? <Text style={[type.meta, { color: colors.textSecondary }]}>Sonraki ödeme tarihini seç; hatırlatma buna göre kurulur.</Text> : null}
+      <PrimaryButton label="Kaydet" onPress={save} disabled={!name.trim() || !parseAmount(amount) || !next} />
     </Sheet>
   );
 }

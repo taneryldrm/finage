@@ -48,6 +48,16 @@ function resolveDate(words: string[], now: Date): { date: Date; label: string; u
   return { date: today, label: 'Bugün', used };
 }
 
+const FILLER = new Set(['yattı', 'geldi', 'ödedim', 'ödendi', 'aldım', 'harcadım', 'verdim', 'için', 'tl', 'lira', '₺', 've', 'ile', 'bir', 'şey', 'bugün', 'dün']);
+/** Generic nouns that name a category, not a store: never shown as "Mağaza". */
+const GENERIC = new Set([
+  'market', 'bakkal', 'manav', 'kasap', 'fırın', 'kahve', 'kafe', 'çay', 'yemek', 'restoran', 'lokanta', 'öğle', 'akşam', 'kahvaltı',
+  'taksi', 'otobüs', 'metro', 'dolmuş', 'minibüs', 'vapur', 'ulaşım', 'benzin', 'mazot', 'motorin', 'akaryakıt', 'yakıt', 'otopark',
+  'kira', 'aidat', 'fatura', 'elektrik', 'su', 'doğalgaz', 'internet', 'telefon', 'maaş', 'maaşım', 'prim', 'ikramiye', 'harçlık', 'geliri',
+  'ilaç', 'eczane', 'doktor', 'hastane', 'kitap', 'okul', 'kurs', 'giyim', 'kıyafet', 'ayakkabı', 'sinema', 'konser', 'hediye', 'mama',
+  'veteriner', 'otel', 'uçak', 'bilet', 'vergi', 'harç', 'kuaför', 'berber', 'tamir', 'temizlik',
+]);
+
 export function parseEntry(text: string, now = new Date()): ParsedEntry | null {
   const lower = text.toLocaleLowerCase('tr-TR').trim();
   if (!lower) return null;
@@ -82,9 +92,15 @@ export function parseEntry(text: string, now = new Date()): ParsedEntry | null {
     }
   }
 
-  const merchantWord = rest.trim();
-  const merchant =
-    merchantWord && best && merchantWord !== best.kw
+  // Verbs/fillers are not part of a store name ("maaş yattı" → no merchant, "benzin" → no merchant).
+  const merchantWord = rest
+    .split(/\s+/)
+    .filter((w) => w && !FILLER.has(w) && !GENERIC.has(w))
+    .join(' ')
+    .trim();
+  const merchant = !merchantWord
+    ? null
+    : merchantWord && best && merchantWord !== best.kw
       ? merchantWord.replace(/(^|\s)\S/g, (m) => m.toLocaleUpperCase('tr-TR'))
       : best && !['market', 'kahve', 'taksi', 'yemek', 'kira', 'fatura', 'maaş'].includes(best.kw)
         ? best.kw.replace(/(^|\s)\S/g, (m) => m.toLocaleUpperCase('tr-TR'))

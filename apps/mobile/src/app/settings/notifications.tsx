@@ -10,6 +10,13 @@ import { useSetting } from '@/features/settings/use-setting';
 import { type, useTheme } from '@/theme';
 
 /** SET-03 — Bildirimler. Notifications are scheduled locally (docs/06). */
+const QUIET_PRESETS: [string, string][] = [
+  ['22:00', '07:00'],
+  ['23:00', '08:00'],
+  ['00:00', '09:00'],
+  ['00:00', '00:00'],
+];
+
 export default function NotificationsSettings() {
   const { colors } = useTheme();
   const [n, setN] = useSetting('notifications');
@@ -34,7 +41,16 @@ export default function NotificationsSettings() {
         ))}
       </Card>
       <Card>
-        <MenuRow icon="zil" title="Sessiz saatler" value={`${n.quiet[0]} – ${n.quiet[1]}`} chevron={false} />
+        <MenuRow
+          icon="zil"
+          title="Sessiz saatler"
+          value={n.quiet[0] === n.quiet[1] ? 'Kapalı' : `${n.quiet[0]} – ${n.quiet[1]}`}
+          onPress={() => {
+            // Tap cycles common windows; equal start/end means "off" (outsideQuiet treats it as no window).
+            const i = QUIET_PRESETS.findIndex((q) => q[0] === n.quiet[0] && q[1] === n.quiet[1]);
+            setN({ ...n, quiet: QUIET_PRESETS[(i + 1) % QUIET_PRESETS.length] });
+          }}
+        />
       </Card>
       <Text style={[type.meta, { color: colors.textSecondary }]}>Bildirimler telefonunda hazırlanır; verin hiçbir sunucuya gönderilmez.</Text>
     </Page>

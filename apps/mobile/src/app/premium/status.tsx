@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+
+import { refreshAiQuota, useAiQuota, type QuotaKind } from '@/lib/ai';
 import { Linking, Platform, Text, View } from 'react-native';
 
 import { Card, Group } from '@/components/group';
@@ -14,7 +17,14 @@ import { type, useTheme } from '@/theme';
 const fmt = (iso: string | null) => (iso ? `${new Date(iso).getDate()} ${MONTHS[new Date(iso).getMonth()].slice(0, 3)} ${new Date(iso).getFullYear()}` : '—');
 
 /** PAY-04 — Abonelik durumu. */
+const usageText = (q?: { used: number; limit: number }) => (q ? `${q.used}/${q.limit}` : '—');
+
 export default function PremiumStatus() {
+  const quotas = useAiQuota((x) => x.quotas);
+  const usage = (k: QuotaKind) => usageText(quotas[k]);
+  useEffect(() => {
+    refreshAiQuota();
+  }, []);
   const { colors } = useTheme();
   const p = usePremium();
   const store = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
@@ -33,10 +43,10 @@ export default function PremiumStatus() {
       </Card>
       <Group title="Bu ay kullanım" count={MONTHS[now.getMonth()]}>
         {[
-          <MenuRow key="1" icon="kalem" title="Yazarak kayıt" value="0" chevron={false} />,
-          <MenuRow key="2" icon="kamera" title="Fiş tarama" value="0" chevron={false} />,
-          <MenuRow key="3" icon="sohbet" title="Finage'a Sor" value="0" chevron={false} />,
-          <MenuRow key="4" icon="alsammi" title="Alsam mı?" value="0" chevron={false} />,
+          <MenuRow key="1" icon="kalem" title="Yazarak kayıt" value={usage("nl")} chevron={false} />,
+          <MenuRow key="2" icon="kamera" title="Fiş tarama" value={usage("receipt")} chevron={false} />,
+          <MenuRow key="3" icon="sohbet" title="Finage'a Sor" value={usage("ask")} chevron={false} />,
+          <MenuRow key="4" icon="alsammi" title="Alsam mı?" value={usage("buy")} chevron={false} />,
         ]}
       </Group>
       <View style={{ flexDirection: 'row' }}>

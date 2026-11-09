@@ -12,7 +12,10 @@ import { formatMoney } from '@/domain/money';
 import { daysBetween, fromLocalDate } from '@/domain/period';
 import { CYCLE_LABEL } from '@/domain/subscriptions';
 import { dayMonth } from '@/domain/wallets';
+import { useDb } from '@/db/provider';
+import { subscriptions } from '@/db/schema';
 import { useDetected, useSubscriptions } from '@/features/subscriptions/queries';
+import { eq } from 'drizzle-orm';
 import { type, useTheme } from '@/theme';
 
 const price = (k: number) => formatMoney(k, { cents: k % 100 !== 0 });
@@ -20,10 +23,14 @@ const price = (k: number) => formatMoney(k, { cents: k % 100 !== 0 });
 /** SUB-01 — Abonelikler. */
 export default function Subscriptions() {
   const { colors } = useTheme();
-  const subs = useSubscriptions().filter((s) => s.status === 'active');
+  const d = useDb();
+  const allSubs = useSubscriptions();
+  const subs = allSubs.filter((s) => s.status === 'active');
+  const cancelled = allSubs.filter((s) => s.status === 'cancelled');
   const detected = useDetected();
   const monthly = subs.reduce((s, x) => s + x.monthly, 0);
-  const raised = subs.find((s) => s.increasePct > 0);
+  const raisedAll = subs.filter((s) => s.increasePct > 0);
+  const raised = raisedAll[0];
 
   return (
     <Page>
@@ -31,7 +38,7 @@ export default function Subscriptions() {
       <Hero value={monthly} label="Aylık" strong={`${subs.length} abonelik`} sub={`Yılda ${formatMoney(monthly * 12, { cents: false })}`} />
       {raised ? (
         <SuggestionCard
-          text={`${raised.name} ${price(raised.prices[1].amountMinor)}'den ${price(raised.amountMinor)}'ye çıktı.`}
+          text={raisedAll.length > 1 ? `${raisedAll.length} abonelikte zam var: ${raisedAll.map((r) => `${r.name} +%${r.increasePct}`).join(', ')}.` : `${raised.name} ${price(raised.prices[1].amountMinor)} → ${price(raised.amountMinor)} oldu (+%${raised.increasePct}).`}
           primary={{ label: 'Detay', onPress: () => router.push({ pathname: '/subscriptions/[id]', params: { id: raised.id } }) }}
         />
       ) : null}
@@ -72,6 +79,23 @@ export default function Subscriptions() {
           <Text style={[type.rowTitle, { color: colors.textSecondary }]}>Henüz abonelik eklemedin. Finage, düzenli ödemelerini görünce burada önerecek.</Text>
         </View>
       )}
+      {cancelled.length ? (
+        <Group title="İptal edilenler" count={String(cancelled.length)}>
+          {cancelled.map((s) => (
+            <ListRow
+              key={s.id}
+              icon="abonelik"
+              title={s.name}
+              meta={`${price(s.amountMinor)} · ${CYCLE_LABEL[s.cycle]}`}
+              value="Yeniden başlat"
+              valueColor={colors.brandStrong}
+              onPress={async () => {
+                await d.update(subscriptions).set({ status: 'active', cancelledAt: null }).where(eq(subscriptions.id, s.id));
+              }}
+            />
+          ))}
+        </Group>
+      ) : null}
     </Page>
   );
 }

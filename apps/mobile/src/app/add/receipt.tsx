@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
@@ -11,7 +11,9 @@ import { Screen } from '@/components/screen';
 import { SecondaryButton } from '@/components/secondary-button';
 import { parseReceipt } from '@/domain/receipt';
 import { recognizeText } from '../../../modules/finage-ocr';
+import { improveWithAi } from '@/features/receipt/ai-receipt';
 import { useReceipt } from '@/features/receipt/store';
+import { useDb } from '@/db/provider';
 import { fonts, type, useTheme } from '@/theme';
 
 /** SYS-07 — Kamera izni. */
@@ -39,6 +41,7 @@ function PermissionScreen({ onGallery }: { onGallery: () => void }) {
 
 /** ADD-07 — Fiş kamera. OCR runs on the device; the photo is deleted after saving. */
 export default function ReceiptCamera() {
+  const d = useDb();
   const insets = useSafeAreaInsets();
   const [perm, request] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
@@ -50,8 +53,11 @@ export default function ReceiptCamera() {
     setBusy(true);
     try {
       const text = await recognizeText(uri);
-      setReceipt({ photo: uri, parsed: parseReceipt(text) });
+      const parsed = await improveWithAi(d, text, parseReceipt(text));
+      setReceipt({ photo: uri, parsed });
       router.replace('/add/receipt-preview');
+    } catch {
+      Alert.alert('Fiş okunamadı', 'Fişi daha aydınlık bir yerde, çerçeveye sığdırarak tekrar dene ya da manuel gir.');
     } finally {
       setBusy(false);
     }

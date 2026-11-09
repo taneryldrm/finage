@@ -15,11 +15,12 @@ import { TransactionRow } from '@/components/transaction-row';
 import { useDb } from '@/db/provider';
 import { categories, transactions } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
-import { shortDate } from '@/domain/period';
+import { shortDate, toLocalDate } from '@/domain/period';
 import { WALLET_TYPE_LABEL, dayMonth, daysUntil, nextDayOfMonth } from '@/domain/wallets';
 import { useDraft } from '@/features/transactions/draft';
 import { useWalletsWithBalance } from '@/features/wallets/queries';
 import { type, useTheme } from '@/theme';
+import { possessive } from '@/domain/tr';
 
 const lira = (k: number) => formatMoney(k, { cents: false });
 
@@ -28,7 +29,8 @@ export default function WalletDetail() {
   const { colors } = useTheme();
   const d = useDb();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const w = useWalletsWithBalance().find((x) => x.id === id);
+  const all = useWalletsWithBalance();
+  const w = all.find((x) => x.id === id);
   const { data: txs } = useLiveQuery(
     d
       .select({ tx: transactions, category: categories.name })
@@ -43,10 +45,18 @@ export default function WalletDetail() {
 
   const card = w.type === 'credit_card';
   const due = card && w.dueDay ? nextDayOfMonth(w.dueDay) : null;
-  const used = card && w.creditLimitMinor ? Math.min(1, Math.max(0, -w.balance / w.creditLimitMinor)) : 0;
+  // Future installments are not owed yet, but they already block the card limit.
+  const committed = -(w.balance + w.pending);
+  const remainingLimit = (w.creditLimitMinor ?? 0) - committed;
+  const used = card && w.creditLimitMinor ? Math.min(1, Math.max(0, committed / w.creditLimitMinor)) : 0;
+  const today = toLocalDate(new Date());
+  const past = txs.filter(({ tx }) => tx.localDate <= today);
+  const upcoming = txs.filter(({ tx }) => tx.localDate > today).reverse();
 
   const payCard = () => {
-    useDraft.getState().reset({ kind: 'transfer', toWalletId: w.id, amount: Math.max(0, -w.balance), source: 'manual' });
+    // Pay from the bank account with the most money (not cash / another card).
+    const source = [...all].filter((x) => x.type === 'bank' && x.id !== w.id).sort((a, b) => b.balance - a.balance)[0];
+    useDraft.getState().reset({ kind: 'transfer', walletId: source?.id ?? null, toWalletId: w.id, amount: Math.max(0, -w.balance), source: 'manual' });
     router.push('/add/manual');
   };
 
@@ -56,7 +66,7 @@ export default function WalletDetail() {
       <Hero
         value={w.balance}
         label={WALLET_TYPE_LABEL[w.type]}
-        strong={card ? 'Dönem borcu' : 'Bakiye'}
+        strong={card ? 'Güncel borç' : 'Bakiye'}
         sub={due ? `Son ödeme ${dayMonth(due)} · ${daysUntil(due)} gün kaldı` : undefined}
         subColor={due ? colors.brandStrong : undefined}
       />
@@ -69,28 +79,47 @@ export default function WalletDetail() {
           <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.track, overflow: 'hidden' }}>
             <View style={{ width: `${used * 100}%`, height: 8, backgroundColor: colors.textPrimary }} />
           </View>
-          <Text style={[type.meta, { color: colors.textSecondary }]}>Kalan limit {lira(w.creditLimitMinor + w.balance)}</Text>
+          <Text style={[type.meta, { color: remainingLimit < 0 ? colors.brandStrong : colors.textSecondary }]}>
+            {remainingLimit < 0 ? `Limit ${lira(-remainingLimit)} aşıldı` : `Kalan limit ${lira(remainingLimit)}`}
+          </Text>
         </View>
       ) : null}
       {card ? (
         <Card>
-          <MenuRow title="Hesap kesim" value={w.statementDay ? `Her ayın ${w.statementDay}'i` : '—'} />
+          <MenuRow title="Hesap kesim" value={w.statementDay ? `Her ayın ${possessive(String(w.statementDay))}` : '—'} />
           <Divider />
           <MenuRow title="Son ödeme" value={due ? dayMonth(due) : '—'} />
           <Divider />
-          <MenuRow title="Gelecek taksitler" value="—" />
+          <MenuRow title="Gelecek taksitler" value={w.pending < 0 ? lira(-w.pending) : '—'} />
         </Card>
       ) : null}
-      {txs.length ? (
-        <Group title="Bu dönem" count={`${txs.length} işlem`}>
-          {txs.map(({ tx, category }) => (
+      {upcoming.length ? (
+        <Group title={card ? 'Gelecek taksitler' : 'Planlanan'} count={`${upcoming.length} işlem`}>
+          {upcoming.map(({ tx, category }) => (
             <TransactionRow
               key={tx.id}
-              title={tx.type === 'transfer' ? 'Transfer' : (tx.merchantNormalized ?? category ?? 'İşlem')}
+              title={tx.merchantNormalized ?? (tx.type === 'transfer' ? 'Transfer' : (category ?? 'İşlem'))}
               dateLabel={shortDate(tx.localDate)}
               category={tx.type === 'transfer' ? 'Transfer' : (category ?? 'Diğer')}
               amount={tx.amountMinor}
-              kind={tx.type === 'income' || (tx.type === 'transfer' && tx.toWalletId === w.id) ? 'income' : 'expense'}
+              kind={tx.type === 'income' || tx.type === 'adjustment' || (tx.type === 'transfer' && tx.toWalletId === w.id) ? 'income' : 'expense'}
+              statusLabel={tx.installmentNo ? `Taksit ${tx.installmentNo}` : 'Bekliyor'}
+              done={false}
+              onPress={() => router.push({ pathname: '/transactions/[id]', params: { id: tx.id } })}
+            />
+          ))}
+        </Group>
+      ) : null}
+      {past.length ? (
+        <Group title="Son işlemler" count={`${past.length} işlem`}>
+          {past.map(({ tx, category }) => (
+            <TransactionRow
+              key={tx.id}
+              title={tx.merchantNormalized ?? (tx.type === 'transfer' ? 'Transfer' : (category ?? 'İşlem'))}
+              dateLabel={shortDate(tx.localDate)}
+              category={tx.type === 'transfer' ? 'Transfer' : (category ?? 'Diğer')}
+              amount={tx.amountMinor}
+              kind={tx.type === 'income' || tx.type === 'adjustment' || (tx.type === 'transfer' && tx.toWalletId === w.id) ? 'income' : 'expense'}
               statusLabel={tx.type === 'income' ? 'Yattı' : 'Ödendi'}
               done
               onPress={() => router.push({ pathname: '/transactions/[id]', params: { id: tx.id } })}

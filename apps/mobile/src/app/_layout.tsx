@@ -8,9 +8,16 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LockGate } from '@/components/lock-gate';
+import { ToastHost } from '@/components/toast';
+import { FullWindowOverlay } from 'react-native-screens';
+import { Platform } from 'react-native';
 import { StateScreen } from '@/components/state-screen';
 import { PrimaryButton } from '@/components/primary-button';
 import { DatabaseProvider } from '@/db/provider';
+import { PriceSync } from '@/features/assets/price-sync-host';
+import { NotificationScheduler } from '@/features/notifications/scheduler';
+import { BackupScheduler } from '@/features/settings/backup-scheduler';
+import { ThemeSync } from '@/features/settings/theme-sync';
 import { QaDriver } from '@/dev/qa-driver';
 import { QA_NONCE, QA_ROUTE } from '@/dev/route';
 
@@ -26,7 +33,20 @@ function RootStack() {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
         <Stack.Screen name="ai-off" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
+        <Stack.Screen name="text-prompt" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
       </Stack>
+      <NotificationScheduler />
+      <PriceSync />
+      <BackupScheduler />
+      <ThemeSync />
+      {/* One global toast above every screen and modal (iOS modals need a full-window overlay). */}
+      {Platform.OS === 'ios' ? (
+        <FullWindowOverlay>
+          <ToastHost />
+        </FullWindowOverlay>
+      ) : (
+        <ToastHost />
+      )}
       <LockGate />
       {__DEV__ ? <QaDriver key={QA_KEY} /> : null}
     </>

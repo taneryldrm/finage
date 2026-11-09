@@ -7,6 +7,8 @@ import { ScrollView, Text, View } from 'react-native';
 import { Divider } from '@/components/divider';
 import { MenuRow } from '@/components/menu-row';
 import { PrimaryButton } from '@/components/primary-button';
+import { SecondaryButton } from '@/components/secondary-button';
+import { confirmDelete } from '@/lib/confirm';
 import { Sheet } from '@/components/sheet';
 import { TextField } from '@/components/text-field';
 import { useDb } from '@/db/provider';
@@ -65,7 +67,7 @@ export default function NewGoal() {
         <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.surface, overflow: 'hidden' }}>
           <MenuRow icon="takvim" title="Hedef tarih" value={dueDate ? monthYear(dueDate) : 'Yok'} onPress={() => router.push({ pathname: '/add/pick-date', params: { future: '1' } })} />
           <Divider />
-          <MenuRow icon="cuzdan" title="Bağlı cüzdan / varlık" value={wal[0]?.name ?? 'Yok'} onPress={() => router.push('/add/pick-wallet')} />
+          <MenuRow icon="cuzdan" title="Bağlı cüzdan" value={wal[0]?.name ?? 'Yok'} onPress={() => router.push({ pathname: '/add/pick-wallet', params: { purpose: 'goal', goalId: id ?? '' } })} />
           <Divider />
           <MenuRow icon="kalem" title="Simge" value={emoji ?? 'Seç'} onPress={() => setEmoji(EMOJIS[(EMOJIS.indexOf(emoji ?? '') + 1) % EMOJIS.length])} />
         </View>
@@ -77,6 +79,19 @@ export default function NewGoal() {
         ) : null}
       </ScrollView>
       <PrimaryButton label="Kaydet" onPress={save} disabled={!name.trim() || !target} />
+      {id ? (
+        <View style={{ flexDirection: 'row' }}>
+          <SecondaryButton
+            label="Hedefi sil"
+            tone="danger"
+            onPress={async () => {
+              if (!(await confirmDelete('Hedefi sil', "30 gün içinde Son silinenler'den geri getirebilirsin."))) return;
+              await d.update(goals).set({ deletedAt: new Date().toISOString() }).where(eq(goals.id, id));
+              router.dismissTo('/goals');
+            }}
+          />
+        </View>
+      ) : null}
     </Sheet>
   );
 }
