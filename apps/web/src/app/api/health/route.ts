@@ -7,5 +7,6 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const prices = await latestPrices().catch(() => null);
-  return json({ ok: true, ai: aiConfigured() ? DEFAULT_MODEL : 'off', redis: hasRedis, pricesAsOf: prices?.asOf ?? null });
+  // MIN_APP_VERSION (e.g. "1.2.0"): older apps show the forced-update screen (SYS-04).
+  return json({ ok: true, ai: aiConfigured() ? DEFAULT_MODEL : 'off', redis: hasRedis, pricesAsOf: prices?.asOf ?? null, minAppVersion: process.env.MIN_APP_VERSION ?? null });
 }

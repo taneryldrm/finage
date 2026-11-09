@@ -66,12 +66,14 @@ export const TASKS = {
   /** T2 — receipt text read on the device (card numbers already masked). */
   parse_receipt: {
     input: z.object({ text: z.string().min(1).max(4000), today: isoDate, categories: z.array(category).max(80) }),
+    // Keep this schema simple: Gemini structured output rejects regex patterns on nullable fields and long bounded
+    // arrays ("schema produces a constraint that has too many states"). The phone validates the date format.
     output: z.object({
       merchant: z.string().nullable(),
-      date: isoDate.nullable(),
+      date: z.string().nullable().describe('YYYY-MM-DD'),
       total: z.number().nullable(),
       vat: z.number().nullable(),
-      items: z.array(z.object({ name: z.string(), qty: z.number(), price: z.number() })).max(80),
+      items: z.array(z.object({ name: z.string(), qty: z.number(), price: z.number() })),
       category_key: z.string(),
       confidence: z.object({ merchant: confidence, date: confidence, total: confidence }),
     }),

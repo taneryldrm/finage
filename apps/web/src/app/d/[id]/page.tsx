@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 
 import { getDebtLink } from '@/app/api/debt-links/store';
 import { Logo } from '@/components/logo';
@@ -21,13 +22,15 @@ export const metadata: Metadata = {
 export default async function DebtLinkPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const link = id === 'ornek' ? SAMPLE : ID_RE.test(id) ? await getDebtLink(id) : null;
-  const amount = link ? splitTry(link.amountMinor) : null;
+  // Expired / revoked / malformed: real 404 (shown by ./not-found.tsx with the same friendly message).
+  if (!link) notFound();
+  const amount = splitTry(link.amountMinor);
 
   return (
     <main className="page">
       <Logo size={22} />
       <section className="card">
-        {link && amount ? (
+        {amount ? (
           <>
             <p className="t-row muted">{link.sender} sana bir hatırlatma gönderdi</p>
             <p className="amount">
