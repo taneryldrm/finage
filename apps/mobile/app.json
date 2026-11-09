@@ -10,7 +10,9 @@
     "ios": {
       "bundleIdentifier": "com.finage.app",
       "supportsTablet": false,
-      "infoPlist": {}
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.finage.app",
