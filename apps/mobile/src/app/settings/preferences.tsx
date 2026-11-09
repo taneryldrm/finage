@@ -27,6 +27,7 @@ export default function Preferences() {
   const p = me[0];
   const [theme, setTheme] = useSetting('theme');
   const [haptics, setHaptics] = useSetting('haptics');
+  const [homeView, setHomeView] = useSetting('home_view');
   const [picking, setPicking] = useState<'payday' | 'start' | null>(null);
   const update = async (patch: Partial<typeof profile.$inferInsert>) => {
     await d.update(profile).set({ ...patch, updatedAt: new Date().toISOString() }).where(eq(profile.id, 'me'));
@@ -45,6 +46,8 @@ export default function Preferences() {
         <MenuRow icon="takvim" title="Ay başlangıç günü" value={String(p.monthStartDay)} onPress={() => setPicking(picking === 'start' ? null : 'start')} />
         <Divider />
         <MenuRow icon="ayarlar" title="Tema" value={THEME_LABEL[theme]} onPress={() => setTheme(theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system')} />
+        <Divider />
+        <MenuRow icon="takvim" title="Ana sayfa görünümü" value={homeView === 'day' ? 'Günlük' : 'Aylık'} onPress={() => setHomeView(homeView === 'day' ? 'month' : 'day')} />
       </Card>
       {picking ? (
         <DayGrid

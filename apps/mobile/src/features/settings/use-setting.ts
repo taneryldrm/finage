@@ -9,6 +9,8 @@ import { appSettings } from '@/db/schema';
 export const SETTING_DEFAULTS = {
   theme: 'system' as 'system' | 'light' | 'dark',
   haptics: true,
+  /** Home layout: whole period (month) or one day at a time, swiping left/right between days. */
+  home_view: 'month' as 'month' | 'day',
   notifications: { weekly: true, daily: false, limits: true, cardDue: true, subs: true, recurring: true, debts: true, quiet: ['23:00', '08:00'] as [string, string] },
   app_lock: { on: false, method: 'biometric' as 'biometric' | 'pin', blurInBackground: true },
   backup: { auto: true, lastAt: null as string | null, lastSize: null as number | null, recoveryConfirmed: false },

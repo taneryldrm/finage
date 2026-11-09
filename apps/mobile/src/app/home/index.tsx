@@ -16,12 +16,14 @@ import { useDb } from '@/db/provider';
 import { goals, transactions } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
 import { daysBetween, fromLocalDate, shortDate, toLocalDate } from '@/domain/period';
+import { DayView, FUTURE_DAYS } from '@/features/home/day-view';
 import { useFilter } from '@/features/home/filter';
 import { useHomeTab } from '@/features/home/tab';
 import { confirmRecurring } from '@/features/recurring/processor';
 import { useRules } from '@/features/recurring/queries';
 import { usePeriodData } from '@/features/home/use-period-data';
 import { useUpcoming } from '@/features/upcoming/use-upcoming';
+import { useSetting } from '@/features/settings/use-setting';
 import { useWalletsWithBalance } from '@/features/wallets/queries';
 import { fonts, type, useTheme } from '@/theme';
 
@@ -42,7 +44,8 @@ export default function Home() {
   const pending = useRules().filter((r) => r.mode === 'confirm' && r.nextRunDate <= toLocalDate(new Date()) && !r.pausedAt);
   const p = usePeriodData(filter.month ? new Date(filter.month.y, filter.month.m, 15) : undefined);
   const ws = useWalletsWithBalance();
-  const upcoming = useUpcoming(40);
+  const upcoming = useUpcoming(FUTURE_DAYS);
+  const [view, setView] = useSetting('home_view');
   const today = toLocalDate(new Date());
   const lira = (k: number) => formatMoney(k, { cents: false });
   const periodEndKey = toLocalDate(new Date(p.endDate));
@@ -107,17 +110,33 @@ export default function Home() {
           ? `Günde ${lira(p.dailyAllowance)} harcayabilirsin · ${p.hasPayday ? 'Maaşa' : 'Ay sonuna'} ${p.daysLeft} gün`
           : `${filter.month ? 'Günlük' : 'Bu ay günlük'} ortalaman ${lira(p.dailyAverage)}`;
 
+  const pendingCard = pending.length ? (
+    <SuggestionCard
+      text={pending.length === 1 ? `${pending[0].title} (${lira(pending[0].t.amount)}) ${pending[0].t.type === 'income' ? 'yattı mı?' : 'ödendi mi?'}` : `${pending.length} tekrarlayan kayıt onay bekliyor`}
+      primary={pending.length === 1 ? { label: 'Onayla', onPress: () => confirmRecurring(database, pending[0].id) } : { label: 'Gör', onPress: () => router.push('/recurring') }}
+      onPress={() => router.push('/recurring')}
+    />
+  ) : null;
+
+  if (view === 'day' && !empty) {
+    const names = new Map(ws.map((w) => [w.id, w.name]));
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top + 16 }}>
+        <View style={{ paddingHorizontal: 16, gap: 12, paddingBottom: pendingCard ? 16 : 0 }}>
+          <OfflineBanner />
+          {pendingCard}
+        </View>
+        <DayView upcoming={upcoming.map((u) => ({ ...u, walletName: u.walletId ? names.get(u.walletId) : undefined }))} onMonthly={() => setView('month')} />
+        <CapsuleBar />
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 120, gap: 20 }} showsVerticalScrollIndicator={false}>
         <OfflineBanner />
-        {pending.length ? (
-          <SuggestionCard
-            text={pending.length === 1 ? `${pending[0].title} (${lira(pending[0].t.amount)}) ${pending[0].t.type === 'income' ? 'yattı mı?' : 'ödendi mi?'}` : `${pending.length} tekrarlayan kayıt onay bekliyor`}
-            primary={pending.length === 1 ? { label: 'Onayla', onPress: () => confirmRecurring(database, pending[0].id) } : { label: 'Gör', onPress: () => router.push('/recurring') }}
-            onPress={() => router.push('/recurring')}
-          />
-        ) : null}
+        {pendingCard}
         <View style={{ alignItems: 'center', gap: 6, paddingBottom: 4 }}>
           {p.ready ? <HeroAmount value={heroValue} sign={heroValue < 0 ? 'expense' : 'none'} /> : <View style={{ height: 52 }} />}
           <Pressable hitSlop={8} onPress={() => router.push('/transactions/filter')}>
@@ -134,6 +153,11 @@ export default function Home() {
           <Pressable hitSlop={8} onPress={() => router.push('/upcoming')}>
             <Text style={[type.note, { color: colors.textSecondary }]}>{subline}</Text>
           </Pressable>
+          {empty ? null : (
+            <Pressable hitSlop={8} onPress={() => setView('day')}>
+              <Text style={[type.meta, { color: colors.brandStrong, fontFamily: fonts.semibold }]}>Günlere göre gör</Text>
+            </Pressable>
+          )}
         </View>
         <Segmented<Tab>
           options={[
