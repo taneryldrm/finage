@@ -1,8 +1,8 @@
 /** Public site config. Company details are pending (docs/10 §5.1) — fill before launch. */
 export const SITE = {
   name: 'Finage',
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://finage.com',
-  supportEmail: 'destek@finage.com',
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.finage.tech',
+  supportEmail: 'destek@finage.tech',
   company: {
     name: null as string | null, // Şirket unvanı
     address: null as string | null,

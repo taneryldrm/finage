@@ -18,7 +18,7 @@
 | # | Madde | Sahip | Ne zaman | Bağlı |
 |---|---|---|---|---|
 | O-01 | ⚠️ **İsim/marka kontrolü:** TÜRKPATENT (sınıf 9, 36, 42), mağaza adı çakışması, alan adı | Taner | **G0 — tasarımdan önce** | D-57, [12 §1](12-yayin-ve-lansman.md) |
-| O-02 | Alan adı satın alma (finage.com → getfinage.com) | Taner | G0–G1 | D-53 |
+| ~~O-02~~ | ✅ Alan adı alındı: **finage.tech** (2026-11-10, Vercel; www.finage.tech kanonik) | Taner | G0–G1 | D-53 |
 | O-03 | Şirket bilgileri: unvan, adres, MERSİS, KEP, iletişim e-postası | Taner | G3 (yasal metinlerden önce) | D-45 |
 | ~~O-04~~ | ✅ Stitch: Sade yön — Ana Sayfa (Gider) ve Gelir ekranı onaylandı (2026-11-07) | Taner | G0–G2 | D-09, D-42, [09](09-stitch-promptlari.md) |
 | O-05 | AI imzası ve ikon seti — Figma'da görsel karşılaştırma ile seçim | Taner | Faz 3 başı | D-40 |
@@ -135,7 +135,7 @@
 ### 2.8 Yayın
 | # | Karar | Kaynak | Gerekçe |
 |---|---|---|---|
-| D-53 | Alan adı finage.com (dolu ise getfinage.com); Bundle ID / package `com.finage.app` | T | ⏳ O-01, O-02 |
+| D-53 | Alan adı **finage.tech** (finage.com dolu); Bundle ID / package `com.finage.app` | T | ✅ 2026-11-10 |
 | D-54 | Mağaza adı **"Finage: Gelir Gider Takibi"**; alt başlık "AI ile bütçe ve tasarruf" | T | En çok aranan ifade |
 | D-55 | Yayın öncesi yalnızca iç test (3–5 kişi, 2–3 gün) | T+C | 2 haftalık hedef |
 | D-56 | Aşamalı yayın: Android %20 → %50 → %100; iOS ilk sürüm elle yayın, güncellemelerde phased release | T+C | |
