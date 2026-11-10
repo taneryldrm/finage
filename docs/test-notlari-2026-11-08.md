@@ -229,7 +229,7 @@ HyperOS, adb'nin dokunma göndermesini (`INJECT_EVENTS`) engelledi. Bu yüzden:
     - ~~Reanimated "shared value .value inline style" uyarısı.~~
     - ~~Router "fullScreenModal / transparentModal first screen" uyarıları (`unstable_settings.anchor` eksik).~~
     - ~~"Route index shown as modal" uyarısı.~~
-76. ◐ **Destek adresi** `destek@finage.com`, ama alan adı henüz alınmamış ([config.ts](../apps/mobile/src/lib/config.ts) yorumu). — **Kısmen:** adres tek yerde toplandı (`SUPPORT_EMAIL`, `EXPO_PUBLIC_SUPPORT_EMAIL` ile değiştirilebilir; Hakkında ve Geri bildirim bunu kullanıyor). **Karar bekliyor:** alan adı alınana kadar hangi gelen kutusunun kullanılacağı.
+76. ✅ **Destek adresi** — **Düzeldi (2026-11-10):** alan adı **finage.tech** alındı; `SUPPORT_EMAIL` = `destek@finage.tech` (ImprovMX ile kişisel gelen kutusuna yönlendiriliyor), web `SITE.supportEmail` aynı adres.
 
 ---
 

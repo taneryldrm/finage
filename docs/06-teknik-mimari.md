@@ -186,7 +186,7 @@ finage/                      (pnpm workspaces · Turborepo)
 
 - **OTA güncelleme (EAS Update):** Sadece JS/varlık değişiklikleri; yerel modül değişikliği yeni build gerektirir. Runtime version politikası: `appVersion`.
 - **Gizli bilgiler:** Vercel ortam değişkenleri (AI anahtarları, Redis, RevenueCat webhook sırrı), EAS Secrets (Sentry DSN, PostHog anahtarı, RevenueCat public key). İstemcide hiçbir gizli anahtar yok.
-- **Uygulama kimlikleri:** Bundle ID / package name `com.finage.app` (alan adı: finage.com veya getfinage.com — [12 §3](12-yayin-ve-lansman.md)).
+- **Uygulama kimlikleri:** Bundle ID / package name `com.finage.app` (alan adı: **finage.tech** — [12 §3](12-yayin-ve-lansman.md)).
 
 ### 7.1 CI (GitHub Actions)
 | Tetik | Adımlar |

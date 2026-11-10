@@ -16,7 +16,7 @@
 
 - [ ] **TÜRKPATENT** marka sorgusu: "Finage" — sınıf 9 (yazılım/uygulama), 36 (finans), 42 (SaaS)
 - [ ] App Store ve Google Play'de "Finage" ile başlayan uygulama adı çakışması
-- [ ] Alan adı uygunluğu: finage.com → getfinage.com
+- [x] Alan adı: **finage.tech** alındı (finage.com dolu) — 2026-11-10
 - [ ] Sonuç olumsuzsa: isim alternatifleri [13](13-karar-kayitlari.md)'de karara bağlanır (marka, slogan ve tasarım etkilenir — bu yüzden Figma'dan **önce**)
 
 ---
@@ -51,7 +51,7 @@
 | 7 | Abonelik grubu "Finage Premium": `finage_premium_yearly` (799,99 ₺, 7 gün deneme, lansman teklifi 399,99 ₺), `finage_premium_monthly` (99,99 ₺) | Yalnızca Türkiye mağazası |
 | 8 | RevenueCat projesi, iOS/Android uygulamaları, entitlement `premium`, offering `default` + `launch`, webhook → Vercel | |
 | 9 | App Attest (iOS capability) ve Play Integrity API (Google Cloud projesi) | AI ara katmanı koruması |
-| 10 | Alan adı **finage.com** (dolu ise **getfinage.com**) + destek@ e-postası | |
+| 10 | ✅ Alan adı **finage.tech** (Vercel DNS, www kanonik) + **destek@finage.tech** (ImprovMX yönlendirme) | 2026-11-10 |
 | 11 | Vercel projesi (Hobby → lansman öncesi Pro), Upstash Redis, ortam değişkenleri | |
 | 12 | Expo hesabı, EAS projesi, App Store Connect API anahtarı ve Play servis hesabı (EAS Submit için) | |
 | 13 | Sentry, PostHog (AB) projeleri | |
