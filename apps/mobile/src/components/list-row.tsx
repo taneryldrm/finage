@@ -14,6 +14,8 @@ type Props = {
   subValue?: string;
   subValueColor?: string;
   leading?: ReactNode;
+  /** Extra control after the value (e.g. a delete button). */
+  trailing?: ReactNode;
   onPress?: () => void;
 };
 
@@ -47,6 +49,7 @@ export function ListRow(p: Props) {
           {p.subValue ? <Text style={[type.meta, { color: p.subValueColor ?? colors.textSecondary }]}>{p.subValue}</Text> : null}
         </View>
       ) : null}
+      {p.trailing}
     </Pressable>
   );
 }

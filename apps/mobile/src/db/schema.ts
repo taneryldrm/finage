@@ -319,8 +319,17 @@ export const savingsEvents = sqliteTable('savings_events', {
   localDate: text('local_date').notNull(),
 });
 
+/** Finage'a Sor conversations. Each has its own memory; removed automatically 3 days after the last message. */
+export const conversations = sqliteTable('conversations', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  createdAt: common.createdAt,
+  updatedAt: common.updatedAt,
+});
+
 export const chatMessages = sqliteTable('chat_messages', {
   id: text('id').primaryKey(),
+  conversationId: text('conversation_id'),
   role: text('role', { enum: ['user', 'assistant', 'tool'] }).notNull(),
   content: text('content', { mode: 'json' }).notNull(),
   createdAt: common.createdAt,

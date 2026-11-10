@@ -90,6 +90,37 @@
         {
           "photosPermission": "Galeriden fiş seçebilmen için."
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Finage'a sesle kayıt ekleyebilmen ve soru sorabilmen için.",
+          "speechRecognitionPermission": "Söylediklerini yazıya çevirebilmemiz için."
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
+            "./node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "QuickAdd",
+              "label": "Finage hızlı ekle",
+              "description": "Sesle, gider ya da gelir olarak hemen kayıt ekle; son işlemlerini gör",
+              "minWidth": "250dp",
+              "minHeight": "120dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
       ]
     ],
     "experiments": {

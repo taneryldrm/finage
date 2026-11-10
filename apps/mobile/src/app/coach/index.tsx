@@ -3,7 +3,6 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, type Href } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { HeroAmount } from '@/components/amount';
 import { CapsuleBar } from '@/components/capsule-bar';
@@ -12,13 +11,28 @@ import { Icon } from '@/components/icon';
 import { MenuRow } from '@/components/menu-row';
 import { SuggestionCard } from '@/components/suggestion-card';
 import { useDb } from '@/db/provider';
-import { insights, savingsEvents } from '@/db/schema';
+import { conversations, insights, savingsEvents } from '@/db/schema';
 import { buildWeeklyDigest, weekStart } from '@/domain/insights';
 import { MONTHS } from '@/domain/period';
+import { deleteConversation, purgeOldConversations } from '@/features/ask/conversations';
 import { useTxLite } from '@/features/coach/use-tx-lite';
+import { ListRow } from '@/components/list-row';
+import { confirmDelete } from '@/lib/confirm';
+import { useEffect } from 'react';
 import { fonts, type, useTheme } from '@/theme';
 
-const QUICK_QUESTIONS = ['Kafeye ne kadar verdim?', 'Altınım ne kadar etti?'];
+const QUICK_QUESTIONS = ['Bu ay en çok nereye harcadım?', 'Dün markete 450 TL verdim'];
+
+/** "Bugün 14:05" / "Dün 21:10" / "8 Kas 09:30" — chats live 3 days, so that is all the range needed. */
+function chatWhen(iso: string) {
+  const t = new Date(iso);
+  const now = new Date();
+  const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime()) / 86400000);
+  if (days === 0) return `Bugün ${hm}`;
+  if (days === 1) return `Dün ${hm}`;
+  return `${t.getDate()} ${MONTHS[t.getMonth()].slice(0, 3)} ${hm}`;
+}
 
 /** Finage — Koç. */
 export default function Coach() {
@@ -40,6 +54,13 @@ export default function Coach() {
   const { data: cards } = useLiveQuery(
     d.select().from(insights).where(inArray(insights.status, ['new', 'seen'])).orderBy(desc(insights.createdAt)).limit(5),
   );
+  const { data: chats } = useLiveQuery(d.select().from(conversations).orderBy(desc(conversations.updatedAt)).limit(20));
+  useEffect(() => {
+    purgeOldConversations(d).catch(() => {});
+  }, [d]);
+  const removeChat = async (id: string, title: string) => {
+    if (await confirmDelete('Sohbeti sil', `"${title}" silinsin mi?`)) await deleteConversation(d, id);
+  };
   const txs = useTxLite();
   const live = buildWeeklyDigest(txs, weekStart(new Date())).filter((c) => c.key !== 'total');
   const s = saved[0];
@@ -66,6 +87,24 @@ export default function Coach() {
             <MenuRow key="b" icon="alsammi" title="Alsam mı?" value="Almadan önce sor" onPress={go('/buy')} />,
           ]}
         </Group>
+        {chats.length ? (
+          <Group title="Sohbetler" count={`${chats.length}`}>
+            {chats.map((c) => (
+              <ListRow
+                key={c.id}
+                icon="sohbet"
+                title={c.title}
+                meta={chatWhen(c.updatedAt)}
+                onPress={() => router.push({ pathname: '/ask', params: { c: c.id } })}
+                trailing={
+                  <Pressable accessibilityRole="button" accessibilityLabel="Sohbeti sil" hitSlop={10} onPress={() => removeChat(c.id, c.title)} style={{ padding: 4 }}>
+                    <Icon name="cop" size={18} />
+                  </Pressable>
+                }
+              />
+            ))}
+          </Group>
+        ) : null}
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
             <Text style={[type.group, { color: colors.textSecondary }]}>ÖNERİLER</Text>
@@ -126,12 +165,15 @@ export default function Coach() {
             backgroundColor: colors.surface,
           }}>
           <Icon name="sohbet" size={20} />
-          <Text style={[type.rowTitle, { flex: 1, color: colors.textSecondary }]}>Harcamaların hakkında bir şey sor…</Text>
-          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}>
-            <Svg width={16} height={16} viewBox="0 0 16 16">
-              <Path d="M8 12.5V3.5M8 3.5L4 7.5M8 3.5L12 7.5" stroke="#FFFFFF" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-            </Svg>
-          </View>
+          <Text style={[type.rowTitle, { flex: 1, color: colors.textSecondary }]}>Sor ya da bir kayıt söyle…</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sesle söyle"
+            hitSlop={6}
+            onPress={() => router.push({ pathname: '/ask', params: { voice: '1' } })}
+            style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="mikrofon" size={18} color="#FFFFFF" />
+          </Pressable>
         </Pressable>
       </View>
       <CapsuleBar active="coach" />

@@ -12,7 +12,7 @@ import { api, ApiError } from './api';
 
 export type QuotaKind = 'nl' | 'receipt' | 'ask' | 'buy';
 export type Quota = { used: number; limit: number };
-export type AiFailure = 'off' | 'quota' | 'premium' | 'offline' | 'fallback' | 'error';
+export type AiFailure = 'off' | 'busy' | 'quota' | 'premium' | 'offline' | 'fallback' | 'error';
 export type AiResult<T> = { ok: true; data: T } | { ok: false; reason: AiFailure };
 
 type QuotaState = { quotas: Partial<Record<QuotaKind, Quota>>; set: (q: Partial<Record<QuotaKind, Quota>>) => void };
@@ -37,7 +37,8 @@ const failure = (e: unknown): AiFailure => {
   if (e instanceof ApiError) {
     if (e.code === 'quota_exceeded') return 'quota';
     if (e.code === 'premium_required') return 'premium';
-    if (e.code === 'ai_off' || e.code === 'ai_busy') return 'off';
+    if (e.code === 'ai_busy') return 'busy';
+    if (e.code === 'ai_off') return 'off';
     return 'error';
   }
   return 'offline';
@@ -76,6 +77,7 @@ export async function aiCategories(d: DB, kind?: 'expense' | 'income') {
 
 export const AI_FAILURE_TEXT: Record<AiFailure, string> = {
   off: 'AI şu an kullanılamıyor.',
+  busy: 'AI şu an çok yoğun, yaklaşık bir dakika sonra tekrar dener misin?',
   quota: 'Bu ayki AI hakkın doldu.',
   premium: 'Bu özellik Premium ile açılıyor.',
   offline: 'İnternet bağlantısı yok.',

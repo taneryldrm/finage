@@ -1,14 +1,21 @@
+import type { DB } from '@/db/client';
 import { rawDb } from '@/db/client';
 import { holding, valueOf } from '@/domain/assets';
 import { addDaysLocal, periodKey, periodStart, toLocalDate } from '@/domain/period';
+import { qtyToMinor } from '@/features/debts/queries';
+import { addTransactions, proposeDelete, proposeUpdate, runManageTool, type ChatAction } from './actions';
+import { isManageTool } from './manage';
 
 /**
  * On-device executors for the Finage'a Sor tools (docs/05 §5, apps/web/src/ai/ask.ts ASK_TOOLS).
- * The AI never sees rows: every tool returns aggregates or at most 20 lightweight rows, amounts in TL.
+ * Read tools return aggregates or at most 50 lightweight rows, amounts in TL — never notes (SYS-06 promise).
+ * Write tools live in ./actions.
  */
 
-type Period = 'this_week' | 'last_week' | 'this_month' | 'last_month' | 'last_3_months' | 'this_year' | 'custom';
-type Filters = { category?: string; wallet?: string; merchant?: string; type?: 'expense' | 'income'; from?: string; to?: string } | undefined;
+type Period = 'today' | 'yesterday' | 'this_week' | 'last_week' | 'this_month' | 'last_month' | 'last_3_months' | 'last_6_months' | 'this_year' | 'last_year' | 'custom';
+type Filters =
+  | { category?: string; wallet?: string; merchant?: string; type?: 'expense' | 'income'; from?: string; to?: string; min_amount?: number; max_amount?: number }
+  | undefined;
 
 const tl = (minor: number) => Math.round(minor) / 100;
 
@@ -20,6 +27,10 @@ function range(p: Period, monthStartDay: number, f?: Filters): { from: string; t
   const start = periodStart(now, monthStartDay);
   const prevStart = periodStart(new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1), monthStartDay);
   switch (p) {
+    case 'today':
+      return { from: today, to: tomorrow };
+    case 'yesterday':
+      return { from: addDaysLocal(today, -1), to: today };
     case 'this_week':
       return { from: monday, to: tomorrow };
     case 'last_week':
@@ -30,10 +41,16 @@ function range(p: Period, monthStartDay: number, f?: Filters): { from: string; t
       return { from: toLocalDate(prevStart), to: toLocalDate(start) };
     case 'last_3_months':
       return { from: toLocalDate(new Date(start.getFullYear(), start.getMonth() - 2, start.getDate())), to: tomorrow };
+    case 'last_6_months':
+      return { from: toLocalDate(new Date(start.getFullYear(), start.getMonth() - 5, start.getDate())), to: tomorrow };
     case 'this_year':
       return { from: `${now.getFullYear()}-01-01`, to: tomorrow };
+    case 'last_year':
+      return { from: `${now.getFullYear() - 1}-01-01`, to: `${now.getFullYear()}-01-01` };
     case 'custom':
       return { from: f?.from ?? toLocalDate(start), to: f?.to ? addDaysLocal(f.to, 1) : tomorrow };
+    default:
+      return { from: toLocalDate(start), to: tomorrow };
   }
 }
 
@@ -42,9 +59,11 @@ function where(p: Period, msd: number, f: Filters) {
   const clauses = ['t.deleted_at IS NULL', "t.type IN ('expense','income')", 't.local_date >= ?', 't.local_date < ?'];
   const args: (string | number)[] = [r.from, r.to];
   if (f?.type) (clauses.push('t.type = ?'), args.push(f.type));
-  if (f?.category) (clauses.push('c.name LIKE ?'), args.push(`%${f.category}%`));
+  if (f?.category) (clauses.push('(c.name LIKE ? OR c.system_key = ?)'), args.push(`%${f.category}%`, f.category));
   if (f?.wallet) (clauses.push('w.name LIKE ?'), args.push(`%${f.wallet}%`));
-  if (f?.merchant) (clauses.push('t.merchant_normalized LIKE ?'), args.push(`%${f.merchant}%`));
+  if (f?.merchant) (clauses.push('(t.merchant_normalized LIKE ? OR t.note LIKE ?)'), args.push(`%${f.merchant}%`, `%${f.merchant}%`));
+  if (typeof f?.min_amount === 'number') (clauses.push('t.amount_base_minor >= ?'), args.push(Math.round(f.min_amount * 100)));
+  if (typeof f?.max_amount === 'number') (clauses.push('t.amount_base_minor <= ?'), args.push(Math.round(f.max_amount * 100)));
   return { sql: clauses.join(' AND '), args, range: r };
 }
 
@@ -72,11 +91,18 @@ function spending(input: { period: Period; group_by: string; filters?: Filters }
 
 function list(input: { period: Period; filters?: Filters; limit: number }, msd: number) {
   const w = where(input.period, msd, input.filters);
-  const rows = rawDb().getAllSync<{ d: string; a: number; type: string; c: string | null; m: string | null }>(
-    `SELECT t.local_date AS d, t.amount_base_minor AS a, t.type AS type, c.name AS c, t.merchant_normalized AS m ${FROM} WHERE ${w.sql} ORDER BY t.local_date DESC LIMIT ?`,
-    [...w.args, Math.min(20, input.limit || 20)],
+  const limit = Math.min(50, input.limit || 20);
+  const rows = rawDb().getAllSync<{ id: string; d: string; a: number; type: string; c: string | null; w: string | null; m: string | null; plan: string | null }>(
+    `SELECT t.id AS id, t.local_date AS d, t.amount_base_minor AS a, t.type AS type, c.name AS c, w.name AS w, t.merchant_normalized AS m, t.installment_plan_id AS plan ${FROM} WHERE ${w.sql} ORDER BY t.local_date DESC, t.occurred_at DESC LIMIT ?`,
+    [...w.args, limit],
   );
-  return rows.map((r) => ({ date: r.d, amount_tl: tl(r.a), type: r.type, category: r.c, merchant: r.m }));
+  const total = rawDb().getFirstSync<{ n: number }>(`SELECT COUNT(*) AS n ${FROM} WHERE ${w.sql}`, w.args)?.n ?? rows.length;
+  return {
+    from: w.range.from,
+    to: addDaysLocal(w.range.to, -1),
+    total_count: total,
+    rows: rows.map((r) => ({ id: r.id, date: r.d, type: r.type, amount_tl: tl(r.a), category: r.c, wallet: r.w, merchant: r.m, installment: !!r.plan })),
+  };
 }
 
 function compare(input: { a: Period; b: Period; group_by: string }, msd: number) {
@@ -97,10 +123,10 @@ function limits(msd: number) {
   return rows.map((r) => {
     const spent =
       db.getFirstSync<{ s: number }>(
-        `SELECT COALESCE(SUM(amount_base_minor),0) AS s FROM transactions WHERE deleted_at IS NULL AND type='expense' AND local_date >= ? ${r.cid ? 'AND category_id = ?' : ''}`,
-        r.cid ? [start, r.cid] : [start],
+        `SELECT COALESCE(SUM(amount_base_minor),0) AS s FROM transactions WHERE deleted_at IS NULL AND type='expense' AND local_date >= ? AND local_date <= ? ${r.cid ? 'AND category_id = ?' : ''}`,
+        r.cid ? [start, toLocalDate(new Date()), r.cid] : [start, toLocalDate(new Date())],
       )?.s ?? 0;
-    return { limit: r.name ?? 'Toplam', limit_tl: tl(r.amount), spent_tl: tl(spent), used_pct: Math.round((spent / Math.max(1, r.amount)) * 100) };
+    return { period_start: start, limit: r.name ?? 'Toplam', limit_tl: tl(r.amount), spent_tl: tl(spent), used_pct: Math.round((spent / Math.max(1, r.amount)) * 100) };
   });
 }
 
@@ -156,29 +182,128 @@ function upcoming(days: number) {
     .slice(0, 20);
 }
 
-export function runAskTool(name: string, input: Record<string, unknown>, monthStartDay: number): unknown {
+/** Wallet balances up to today plus future-dated (installments, scheduled) net effect — same math as useWalletsWithBalance. */
+export function walletBalances() {
+  const db = rawDb();
+  const today = toLocalDate(new Date());
+  const ws = db.getAllSync<{ id: string; name: string; type: string; init: number; limit: number | null }>(
+    'SELECT id, name, type, initial_balance_minor AS init, credit_limit_minor AS "limit" FROM wallets WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY sort_order',
+  );
+  const flows = db.getAllSync<{ w: string; tw: string | null; type: string; future: number; a: number; ta: number }>(
+    `SELECT wallet_id AS w, to_wallet_id AS tw, type, (local_date > ?) AS future, SUM(amount_minor) AS a, SUM(COALESCE(to_amount_minor, amount_minor)) AS ta
+     FROM transactions WHERE deleted_at IS NULL GROUP BY wallet_id, to_wallet_id, type, (local_date > ?)`,
+    [today, today],
+  );
+  const now = new Map<string, number>();
+  const later = new Map<string, number>();
+  for (const f of flows) {
+    const m = f.future ? later : now;
+    const add = (id: string | null, v: number) => id && m.set(id, (m.get(id) ?? 0) + v);
+    if (f.type === 'income' || f.type === 'adjustment') add(f.w, f.a);
+    else if (f.type === 'expense') add(f.w, -f.a);
+    else if (f.type === 'transfer') (add(f.w, -f.a), add(f.tw, f.ta));
+  }
+  return ws.map((w) => ({
+    name: w.name,
+    type: w.type,
+    balance_tl: tl(w.init + (now.get(w.id) ?? 0)),
+    pending_tl: tl(later.get(w.id) ?? 0),
+    ...(w.limit ? { credit_limit_tl: tl(w.limit) } : {}),
+  }));
+}
+
+function debtsList() {
+  const db = rawDb();
+  const rows = db.getAllSync<{ id: string; who: string; dir: string; unit: string; qty: number; date: string; due: string | null }>(
+    "SELECT id, counterparty_name AS who, direction AS dir, unit, amount_qty AS qty, local_date AS date, due_date AS due FROM debts WHERE deleted_at IS NULL AND status = 'open'",
+  );
+  return rows.map((r) => {
+    const paid = db.getFirstSync<{ s: number }>('SELECT COALESCE(SUM(amount_qty),0) AS s FROM debt_payments WHERE debt_id = ? AND deleted_at IS NULL', [r.id])?.s ?? 0;
+    const total = qtyToMinor(r.qty);
+    const remaining = total - qtyToMinor(paid);
+    return { person: r.who, direction: r.dir === 'lent' ? 'alacak (ben verdim)' : 'borç (ben aldım)', unit: r.unit, total_tl: tl(total), remaining_tl: tl(remaining), date: r.date, due: r.due };
+  });
+}
+
+function recurringList() {
+  const db = rawDb();
+  const rows = db.getAllSync<{ t: string; f: string; next: string; mode: string; paused: string | null }>(
+    'SELECT template AS t, frequency AS f, next_run_date AS next, mode, paused_at AS paused FROM recurring_rules WHERE deleted_at IS NULL',
+  );
+  const cats = new Map(db.getAllSync<{ id: string; name: string }>('SELECT id, name FROM categories').map((c) => [c.id, c.name]));
+  const ws = new Map(db.getAllSync<{ id: string; name: string }>('SELECT id, name FROM wallets').map((w) => [w.id, w.name]));
+  return rows.map((r) => {
+    const t = JSON.parse(r.t) as { type: string; amount: number; walletId: string; categoryId: string | null; merchant: string | null };
+    return { title: t.merchant ?? (t.categoryId ? cats.get(t.categoryId) : null) ?? 'Diğer', type: t.type, amount_tl: tl(t.amount), frequency: r.f, next_date: r.next, mode: r.mode, paused: !!r.paused, wallet: ws.get(t.walletId) ?? null };
+  });
+}
+
+function settingsInfo() {
+  const p = rawDb().getFirstSync<{ name: string | null; payday: number | null; msd: number }>("SELECT display_name AS name, payday, month_start_day AS msd FROM profile WHERE id = 'me'");
+  const theme = rawDb().getFirstSync<{ v: string }>("SELECT value AS v FROM app_settings WHERE key = 'theme'")?.v;
+  return { display_name: p?.name ?? null, payday: p?.payday ?? null, month_start_day: p?.msd ?? 1, theme: theme ? JSON.parse(theme) : 'system' };
+}
+
+/** This budget period's totals — sent with every question so simple ones need no tool round. */
+export function monthSnapshot(msd: number) {
+  const s = spending({ period: 'this_month', group_by: 'none' }, msd);
+  const inc = s.groups.find((g) => g.type === 'income');
+  const exp = s.groups.find((g) => g.type === 'expense');
+  return { from: s.from, income_tl: inc?.total_tl ?? 0, expense_tl: exp?.total_tl ?? 0, count: (inc?.count ?? 0) + (exp?.count ?? 0) };
+}
+
+const WRITE_TOOLS = new Set(['add_transactions', 'update_transaction', 'delete_transactions']);
+export const isWriteTool = (name: string) => WRITE_TOOLS.has(name) || isManageTool(name);
+
+function runReadTool(name: string, input: Record<string, unknown>, monthStartDay: number): unknown {
+  switch (name) {
+    case 'get_spending_summary':
+      return spending(input as never, monthStartDay);
+    case 'get_transactions':
+      return list(input as never, monthStartDay);
+    case 'compare_periods':
+      return compare(input as never, monthStartDay);
+    case 'get_wallets':
+      return walletBalances();
+    case 'get_limit_status':
+      return limits(monthStartDay);
+    case 'get_goal_progress':
+      return goals(input.goal as string | undefined);
+    case 'get_net_worth':
+      return netWorth(!!input.breakdown);
+    case 'get_subscriptions':
+      return subscriptionsList();
+    case 'get_debts':
+      return debtsList();
+    case 'get_recurring':
+      return recurringList();
+    case 'get_settings':
+      return settingsInfo();
+    case 'get_upcoming':
+      return upcoming(Number(input.days) || 30);
+    default:
+      return { error: 'unknown_tool' };
+  }
+}
+
+async function runWriteTool(d: DB, name: string, input: Record<string, unknown>): Promise<{ result: unknown; actions: ChatAction[] }> {
+  switch (name) {
+    case 'add_transactions':
+      return addTransactions(d, (input.items as never) ?? []);
+    case 'update_transaction':
+      return proposeUpdate(d, input as never);
+    case 'delete_transactions':
+      return proposeDelete(d, input as never);
+    default:
+      return isManageTool(name) ? runManageTool(d, name, input) : { result: { error: 'unknown_tool' }, actions: [] };
+  }
+}
+
+export async function runAskTool(d: DB, name: string, input: Record<string, unknown>, monthStartDay: number): Promise<{ result: unknown; actions: ChatAction[] }> {
   try {
-    switch (name) {
-      case 'get_spending_summary':
-        return spending(input as never, monthStartDay);
-      case 'get_transactions':
-        return list(input as never, monthStartDay);
-      case 'compare_periods':
-        return compare(input as never, monthStartDay);
-      case 'get_limit_status':
-        return limits(monthStartDay);
-      case 'get_goal_progress':
-        return goals(input.goal as string | undefined);
-      case 'get_net_worth':
-        return netWorth(!!input.breakdown);
-      case 'get_subscriptions':
-        return subscriptionsList();
-      case 'get_upcoming':
-        return upcoming(Number(input.days) || 30);
-      default:
-        return { error: 'unknown_tool' };
-    }
+    if (isWriteTool(name)) return await runWriteTool(d, name, input);
+    return { result: runReadTool(name, input, monthStartDay), actions: [] };
   } catch (e) {
-    return { error: String(e).slice(0, 200) };
+    return { result: { ok: false, error: String(e).slice(0, 200) }, actions: [] };
   }
 }

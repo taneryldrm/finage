@@ -7,14 +7,14 @@ import { useTheme } from '@/theme';
 import { Icon, type IconName } from './icon';
 import { FMark } from './logo';
 
-type Active = 'none' | 'menu' | 'coach' | 'settings';
+type Active = 'none' | 'home' | 'menu' | 'coach' | 'settings';
 
 /** Figma: Kapsül Bar (6:135) — floating at the bottom, centered. */
 export function CapsuleBar({ active = 'none', onAdd }: { active?: Active; onAdd?: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const item = (key: Exclude<Active, 'none'>, label: string, href: '/menu' | '/coach' | '/settings', icon: IconName | 'finage') => {
+  const item = (key: Exclude<Active, 'none'>, label: string, href: '/home' | '/menu' | '/coach' | '/settings', icon: IconName | 'finage') => {
     const on = active === key;
     const color = on ? colors.textPrimary : colors.textSecondary;
     return (
@@ -53,6 +53,7 @@ export function CapsuleBar({ active = 'none', onAdd }: { active?: Active; onAdd?
           backgroundColor: colors.surface,
           boxShadow: '0px 4px 16px rgba(17,18,23,0.12)',
         }}>
+        {item('home', 'Ana sayfa', '/home', 'ev')}
         {item('menu', 'Menü', '/menu', 'dots-three')}
         {item('coach', 'Koç', '/coach', 'finage')}
         {item('settings', 'Ayarlar', '/settings', 'gear-six')}

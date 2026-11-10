@@ -39,10 +39,25 @@ const close = (a: number, b: number, kind: Found['kind']) => {
   return Math.abs(a - b) <= tol || Math.abs(Math.round(b) - a) <= tol || Math.abs(Math.round(b * 10) / 10 - a) <= tol;
 };
 
-export function unknownNumbers(output: unknown, input: unknown): number[] {
+/**
+ * `derived`: also accept sums, differences and percentage ratios of any two input numbers — for conversational
+ * answers that compare periods ("geçen aya göre 1.250 ₺ / %12 fazla"). Still rejects numbers with no source.
+ */
+export function unknownNumbers(output: unknown, input: unknown, opts: { derived?: boolean } = {}): number[] {
   const allowed = [...inputNumbers(input)];
   // Ratios given as 0.16 may be written as %16.
   const scaled = allowed.flatMap((n) => (Math.abs(n) <= 1 ? [n, n * 100] : [n]));
+  if (opts.derived) {
+    const base = [...new Set(allowed.map(Math.abs))].filter((n) => n > 0).slice(0, 400);
+    for (let i = 0; i < base.length; i++)
+      for (let j = 0; j < base.length; j++) {
+        if (i === j) continue;
+        const a = base[i];
+        const b = base[j];
+        if (i < j) scaled.push(a + b, Math.abs(a - b));
+        scaled.push((a / b) * 100, ((a - b) / b) * 100);
+      }
+  }
   const texts: string[] = [];
   const walk = (v: unknown) => {
     if (typeof v === 'string') texts.push(v);

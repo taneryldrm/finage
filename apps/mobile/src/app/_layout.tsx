@@ -18,6 +18,7 @@ import { PriceSync } from '@/features/assets/price-sync-host';
 import { NotificationScheduler } from '@/features/notifications/scheduler';
 import { BackupScheduler } from '@/features/settings/backup-scheduler';
 import { ThemeSync } from '@/features/settings/theme-sync';
+import { WidgetSync } from '@/widget/widget-sync';
 import { QaDriver } from '@/dev/qa-driver';
 import { QA_NONCE, QA_ROUTE } from '@/dev/route';
 
@@ -39,6 +40,7 @@ function RootStack() {
       <PriceSync />
       <BackupScheduler />
       <ThemeSync />
+      <WidgetSync />
       {/* One global toast above every screen and modal (iOS modals need a full-window overlay). */}
       {Platform.OS === 'ios' ? (
         <FullWindowOverlay>

@@ -1,22 +1,24 @@
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, type Href } from 'expo-router';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { HeroAmount } from '@/components/amount';
 import { Group } from '@/components/group';
 import { Icon } from '@/components/icon';
 import { ListRow } from '@/components/list-row';
+import { Segmented } from '@/components/segmented';
 import { TransactionRow } from '@/components/transaction-row';
 import { useDb } from '@/db/provider';
 import { categories, installmentPlans, transactions, wallets } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
 import { addDaysLocal, fromLocalDate, MONTHS, toLocalDate } from '@/domain/period';
+import { useHomeTab, type HomeTab } from '@/features/home/tab';
 import type { Upcoming } from '@/features/upcoming/use-upcoming';
+import { fonts, type, useTheme } from '@/theme';
 
 export type DayUpcoming = Upcoming & { walletName?: string };
-import { fonts, type, useTheme } from '@/theme';
 
 /** Days reachable to the left (past) and right (future) of today. Future matches the upcoming horizon. */
 const PAST_DAYS = 730;
@@ -34,9 +36,15 @@ export function dayTitle(date: string, today: string) {
   return { rel, full: `${d.getDate()} ${MONTHS[d.getMonth()]}${sameYear ? '' : ` ${d.getFullYear()}`}${rel === WEEKDAYS[d.getDay()] ? '' : ` ${WEEKDAYS[d.getDay()]}`}` };
 }
 
-/** HOME-01 günlük görünüm: ortada bugün, sola kaydır önceki gün, sağa kaydır sonraki gün. */
-export function DayView({ upcoming, onMonthly }: { upcoming: DayUpcoming[]; onMonthly: () => void }) {
+/**
+ * HOME-01 — Ana sayfa: ortada bugün, sola kaydır önceki gün, sağa kaydır sonraki gün.
+ * Gelir / Gider seçici her günün tutarının altında; seçim tüm günlerde ortaktır.
+ * `onboarding`: hiç kaydı olmayan kullanıcıya bugünün sayfasında gösterilen başlangıç listesi.
+ */
+export function DayView({ upcoming, onboarding }: { upcoming: DayUpcoming[]; onboarding?: ReactNode }) {
   const { colors } = useTheme();
+  const tab = useHomeTab((s) => s.tab);
+  const setTab = useHomeTab((s) => s.set);
   const { width } = useWindowDimensions();
   const today = useMemo(() => toLocalDate(new Date()), []);
   const [index, setIndex] = useState(PAST_DAYS);
@@ -76,16 +84,13 @@ export function DayView({ upcoming, onMonthly }: { upcoming: DayUpcoming[]; onMo
         </View>
         {arrow(1, index === OFFSETS.length - 1)}
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, paddingTop: 8 }}>
-        {index !== PAST_DAYS ? (
+      {index !== PAST_DAYS ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', paddingTop: 8 }}>
           <Pressable hitSlop={8} onPress={() => go(PAST_DAYS)}>
             <Text style={[type.meta, { color: colors.brandStrong, fontFamily: fonts.semibold }]}>Bugüne dön</Text>
           </Pressable>
-        ) : null}
-        <Pressable hitSlop={8} onPress={onMonthly}>
-          <Text style={[type.meta, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>Aylık görünüm</Text>
-        </Pressable>
-      </View>
+        </View>
+      ) : null}
       <FlatList
         ref={list}
         data={OFFSETS}
@@ -99,7 +104,10 @@ export function DayView({ upcoming, onMonthly }: { upcoming: DayUpcoming[]; onMo
         maxToRenderPerBatch={3}
         windowSize={3}
         onMomentumScrollEnd={onEnd}
-        renderItem={({ item }) => <DayPage width={width} date={addDaysLocal(today, item)} today={today} upcoming={upcoming} />}
+        extraData={tab}
+        renderItem={({ item }) => (
+          <DayPage width={width} date={addDaysLocal(today, item)} today={today} upcoming={upcoming} tab={tab} onTab={setTab} onboarding={item === 0 ? onboarding : undefined} />
+        )}
       />
     </View>
   );
@@ -107,7 +115,9 @@ export function DayView({ upcoming, onMonthly }: { upcoming: DayUpcoming[]; onMo
 
 type DayRow = { id: string; title: string; category: string; amount: number; type: 'expense' | 'income'; status: string; wallet: string; done: boolean; href: string };
 
-const DayPage = memo(function DayPage({ width, date, today, upcoming }: { width: number; date: string; today: string; upcoming: DayUpcoming[] }) {
+type PageProps = { width: number; date: string; today: string; upcoming: DayUpcoming[]; tab: HomeTab; onTab: (t: HomeTab) => void; onboarding?: ReactNode };
+
+const DayPage = memo(function DayPage({ width, date, today, upcoming, tab, onTab, onboarding }: PageProps) {
   const { colors } = useTheme();
   const d = useDb();
   const { data, updatedAt } = useLiveQuery(
@@ -151,15 +161,17 @@ const DayPage = memo(function DayPage({ width, date, today, upcoming }: { width:
           .filter((u) => u.date === date && u.kind !== 'installment')
           .map((u) => ({ id: u.key, title: u.title, category: u.category, amount: u.amount, type: u.type, status: u.meta, wallet: u.walletName ?? 'Planlı', done: false, href: u.href }));
 
-  const sum = (rs: DayRow[], t: 'expense' | 'income') => rs.filter((r) => r.type === t).reduce((s, r) => s + r.amount, 0);
-  // Today/past: the hero is what was actually spent; planned items are listed but not counted as spent.
-  const expense = sum(txs, 'expense') + (future ? sum(planned, 'expense') : 0);
-  const income = sum(txs, 'income') + (future ? sum(planned, 'income') : 0);
-  const plannedOut = sum(planned, 'expense');
+  const sum = (rs: DayRow[]) => rs.reduce((s, r) => s + r.amount, 0);
+  const tabTxs = txs.filter((r) => r.type === tab);
+  const tabPlanned = planned.filter((r) => r.type === tab);
+  // Today/past: the hero is what actually happened; planned items are listed but not counted.
+  const hero = sum(tabTxs) + (future ? sum(tabPlanned) : 0);
+  const heroLabel = tab === 'income' ? (future ? 'Beklenen gelir' : 'Gelir') : future ? 'Planlanan gider' : 'Harcanan';
+  const other = sum(txs.filter((r) => r.type !== tab));
   const parts = [
-    txs.length ? `${txs.length} işlem` : null,
-    planned.length ? (future ? `${planned.length} planlanan` : `Bekleyen ${lira(plannedOut)}`) : null,
-    income ? `Gelir ${lira(income)}` : null,
+    tabTxs.length ? `${tabTxs.length} işlem` : null,
+    tabPlanned.length ? (future ? `${tabPlanned.length} planlanan` : `Bekleyen ${lira(sum(tabPlanned))}`) : null,
+    other ? `${tab === 'income' ? 'Gider' : 'Gelir'} ${lira(other)}` : null,
   ].filter(Boolean);
 
   const row = (r: DayRow) => (
@@ -178,22 +190,31 @@ const DayPage = memo(function DayPage({ width, date, today, upcoming }: { width:
 
   return (
     <ScrollView style={{ width }} nestedScrollEnabled contentContainerStyle={{ paddingTop: 20, paddingHorizontal: 16, paddingBottom: 120, gap: 20 }} showsVerticalScrollIndicator={false}>
-      <View style={{ alignItems: 'center', gap: 6 }}>
-        {updatedAt !== undefined ? <HeroAmount value={expense} /> : <View style={{ height: 52 }} />}
+      <View style={{ alignItems: 'center', gap: 6, paddingBottom: 4 }}>
+        {updatedAt !== undefined ? <HeroAmount value={hero} /> : <View style={{ height: 52 }} />}
         <Text style={[type.heroSub, { color: colors.textSecondary }]}>
-          <Text style={{ fontFamily: fonts.semibold, color: colors.textPrimary }}>{future ? 'Planlanan gider' : 'Harcanan'}</Text>
+          <Text style={{ fontFamily: fonts.semibold, color: colors.textPrimary }}>{heroLabel}</Text>
           {parts.length ? ` · ${parts.join(' · ')}` : ''}
         </Text>
       </View>
-      {txs.length ? <Group title={future ? 'Kayıtlı' : 'İşlemler'} count={`${txs.length} İşlem`}>{txs.map(row)}</Group> : null}
-      {planned.length ? <Group title="Planlanan" count={`${planned.length} Kayıt`}>{planned.map(row)}</Group> : null}
-      {updatedAt !== undefined && !txs.length && !planned.length ? (
-        <Group title={future ? 'Plan yok' : 'İşlem yok'}>
+      <Segmented<HomeTab>
+        options={[
+          { value: 'income', label: 'Gelir' },
+          { value: 'expense', label: 'Gider' },
+        ]}
+        value={tab}
+        onChange={onTab}
+      />
+      {onboarding}
+      {tabTxs.length ? <Group title={future ? 'Kayıtlı' : 'İşlemler'} count={`${tabTxs.length} İşlem`}>{tabTxs.map(row)}</Group> : null}
+      {tabPlanned.length ? <Group title="Planlanan" count={`${tabPlanned.length} Kayıt`}>{tabPlanned.map(row)}</Group> : null}
+      {updatedAt !== undefined && !onboarding && !tabTxs.length && !tabPlanned.length ? (
+        <Group title={future ? 'Plan yok' : tab === 'income' ? 'Gelir yok' : 'Gider yok'}>
           {[
             <ListRow
               key="add"
               icon="kalem"
-              title={future ? 'Bu gün için bir şey planlanmamış' : 'Bu gün kayıt yok'}
+              title={future ? 'Bu gün için bir şey planlanmamış' : tab === 'income' ? 'Bu gün gelir kaydı yok' : 'Bu gün gider kaydı yok'}
               meta={future ? 'Tekrarlayan ödeme ve abonelikler burada görünür' : 'Eklemek için dokun'}
               onPress={future ? undefined : () => router.push('/add')}
             />,

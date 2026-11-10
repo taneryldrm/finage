@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 
@@ -53,10 +53,12 @@ export default function QuickAdd() {
   const [aiNote, setAiNote] = useState<string | null>(null);
   const nl = useAiQuota((s) => s.quotas.nl);
 
+  // Home-screen widget opens this sheet with ?kind=expense|income.
+  const { kind } = useLocalSearchParams<{ kind?: string }>();
   useEffect(() => {
-    useDraft.getState().reset();
+    useDraft.getState().reset(kind === 'income' || kind === 'expense' ? { kind } : undefined);
     refreshAiQuota();
-  }, []);
+  }, [kind]);
 
   const submit = async () => {
     const text = draft.text.trim();

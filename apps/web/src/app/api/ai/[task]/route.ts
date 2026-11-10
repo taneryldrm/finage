@@ -6,12 +6,24 @@ import { handle, HttpError, installId, json, rateLimit, readJson } from '@/lib/h
 import { consume, planOf } from '@/lib/quota';
 import { kv } from '@/lib/redis';
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const DAILY_GLOBAL_CAP = Number(process.env.AI_DAILY_CAP ?? 5000);
 
 /** POST /api/ai/:task — AI middleware (docs/05 §3). Stores no content. */
+/** AI Gateway / provider rate limits are a temporary "busy", not a server error. */
+const isRateLimit = (e: unknown) => e instanceof Error && /RateLimit|rate limit|429/i.test(`${e.name} ${e.message}`);
+
 export const POST = handle(async (req: Request, ctx: { params: Promise<{ task: string }> }) => {
+  try {
+    return await run(req, ctx);
+  } catch (e) {
+    if (isRateLimit(e)) throw new HttpError(503, 'ai_busy', 'AI şu an yoğun');
+    throw e;
+  }
+});
+
+async function run(req: Request, ctx: { params: Promise<{ task: string }> }) {
   const { task } = await ctx.params;
   if (task !== 'ask' && !isTask(task)) throw new HttpError(404, 'unknown_task');
   if (!aiConfigured() || disabledTasks().has(task)) throw new HttpError(503, 'ai_off', 'AI şu an kapalı');
@@ -48,4 +60,4 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ task: s
     return json({ ...res, data: { cards: data.cards.slice(0, 1), locked: data.cards.length - 1 }, quota });
   }
   return json({ ...res, quota });
-});
+}

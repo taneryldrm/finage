@@ -3,7 +3,7 @@ import { kv } from './redis';
 
 /** Monthly AI quotas (docs/11 §3). Kept in sync with apps/mobile/src/features/premium/store.ts QUOTAS. */
 export const QUOTAS = {
-  free: { nl: 15, receipt: 3, ask: 3, buy: 1 },
+  free: { nl: 15, receipt: 3, ask: 30, buy: 1 },
   premium: { nl: 1000, receipt: 300, ask: 300, buy: 100 }, // fair use
 } as const;
 export type QuotaKind = keyof (typeof QUOTAS)['free'];
