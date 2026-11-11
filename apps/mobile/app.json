@@ -82,7 +82,7 @@
         {
           "cameraPermission": "Fişini taramak için kamerayı kullanır. Fotoğraf saklanmaz.",
           "recordAudioAndroid": false,
-          "microphonePermission": false,
+          "microphonePermission": "Finage'a sesle kayıt ekleyebilmen ve soru sorabilmen için.",
           "barcodeScannerEnabled": false
         }
       ],
