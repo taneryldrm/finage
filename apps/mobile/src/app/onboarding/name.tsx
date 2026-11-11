@@ -18,7 +18,7 @@ export default function Name() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Screen style={{ gap: 16 }}>
-        <StepHeader progress={0.35} onSkip={next} />
+        <StepHeader progress={0.2} onSkip={next} />
         <View style={{ height: 24 }} />
         <Text style={{ fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.2, color: colors.textPrimary }}>
           Sana nasıl hitap edelim?

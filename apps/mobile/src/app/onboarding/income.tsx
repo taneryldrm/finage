@@ -27,7 +27,7 @@ export default function Income() {
 
   return (
     <Screen style={{ gap: 16 }}>
-      <StepHeader progress={0.65} onSkip={next} />
+      <StepHeader progress={0.4} onSkip={next} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16 }} showsVerticalScrollIndicator={false}>
         <View style={{ height: 24 }} />
         <Text style={{ fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.2, color: colors.textPrimary }}>

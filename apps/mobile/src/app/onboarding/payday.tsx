@@ -18,11 +18,11 @@ export default function Payday() {
   const { colors } = useTheme();
   const payday = useOnboarding((s) => s.payday);
   const set = useOnboarding((s) => s.set);
-  const next = () => router.push('/onboarding/first-entry');
+  const next = () => router.push('/onboarding/accounts');
 
   return (
     <Screen style={{ gap: 16 }}>
-      <StepHeader progress={1} onSkip={next} />
+      <StepHeader progress={0.6} onSkip={next} />
       <View style={{ height: 24 }} />
       <Text style={{ fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.2, color: colors.textPrimary }}>
         Maaşın ayın kaçında yatıyor?
