@@ -9,6 +9,8 @@ import { setAnalytics, track } from '@/lib/analytics';
 import { setCrashReporting } from '@/lib/sentry';
 import { SETTING_DEFAULTS } from './use-setting';
 
+const RETURN_AFTER_MS = 5 * 60 * 1000;
+
 /**
  * Keeps Sentry and PostHog in step with Ayarlar → AI ve gizlilik (SET-07): "Çökme raporları", "Anonim kullanım
  * verisi". Waits for the stored row so a user who opted out never sends anything, not even the launch event.
@@ -28,7 +30,12 @@ export function PrivacySync() {
 
   useEffect(() => {
     track({ name: 'app_opened' }); // queued until the setting is known; dropped if analytics is off
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && track({ name: 'app_opened' }));
+    // Store sheets, permission and biometric prompts briefly background the app; only a real return counts.
+    let leftAt = 0;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'background') leftAt = Date.now();
+      else if (s === 'active' && leftAt && Date.now() - leftAt >= RETURN_AFTER_MS) track({ name: 'app_opened' });
+    });
     return () => sub.remove();
   }, []);
   return null;
