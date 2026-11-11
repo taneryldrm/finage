@@ -9,6 +9,7 @@ import { PrimaryButton } from '@/components/primary-button';
 import { SecondaryButton } from '@/components/secondary-button';
 import { TopBar } from '@/components/top-bar';
 import { useDb } from '@/db/provider';
+import { track } from '@/lib/analytics';
 import { insights } from '@/db/schema';
 import { fonts, type, useTheme } from '@/theme';
 
@@ -21,13 +22,16 @@ export default function InsightDetail() {
   const x = data[0];
 
   useEffect(() => {
-    if (x?.status === 'new') d.update(insights).set({ status: 'seen' }).where(eq(insights.id, x.id)).then(() => {});
-  }, [d, x?.id, x?.status]);
+    if (x?.status !== 'new') return;
+    d.update(insights).set({ status: 'seen' }).where(eq(insights.id, x.id)).then(() => {});
+    track({ name: 'insight_shown', props: { kind: x.kind } });
+  }, [d, x?.id, x?.status, x?.kind]);
 
   if (!x) return <View style={{ flex: 1, backgroundColor: colors.canvas }} />;
   const action = x.action as { label?: string; href?: string } | null;
   const rate = async (v: number) => {
     await d.update(insights).set({ feedback: v }).where(eq(insights.id, x.id));
+    track({ name: 'insight_actioned', props: { kind: x.kind, action: v > 0 ? 'useful' : 'not_useful' } });
   };
 
   return (
@@ -56,6 +60,7 @@ export default function InsightDetail() {
           label={action.label ?? 'Uygula'}
           onPress={async () => {
             await d.update(insights).set({ status: 'acted' }).where(eq(insights.id, x.id));
+            track({ name: 'insight_actioned', props: { kind: x.kind, action: 'acted' } });
             router.push(action.href as Href);
           }}
         />
@@ -65,6 +70,7 @@ export default function InsightDetail() {
           label="Yoksay"
           onPress={async () => {
             await d.update(insights).set({ status: 'dismissed' }).where(eq(insights.id, x.id));
+            track({ name: 'insight_actioned', props: { kind: x.kind, action: 'dismissed' } });
             router.back();
           }}
         />

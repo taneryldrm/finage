@@ -6,10 +6,10 @@ import * as Sentry from '@sentry/react-native';
  */
 const DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
 
-let allowed = true; // mirrors settings.privacy.crash; events are dropped while false
+let allowed = false; // mirrors settings.privacy.crash; nothing starts until the stored setting is read
 let running = false;
 
-/** Called with the stored setting on launch and whenever the user flips it: off also stops the native SDK. */
+/** Called by PrivacySync once the stored setting is read and whenever the user flips it; off also stops the native SDK. */
 export function setCrashReporting(on: boolean) {
   allowed = on;
   if (!on && running) {
@@ -32,7 +32,7 @@ function scrub(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
   return event;
 }
 
-export function initSentry() {
+function initSentry() {
   if (!DSN || __DEV__ || running) return;
   running = true;
   Sentry.init({

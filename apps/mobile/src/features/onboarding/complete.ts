@@ -5,6 +5,7 @@ import { appSettings, categories, profile, recurringRules, subscriptionPrices, s
 import { parseAmount } from '@/domain/money';
 import { periodKey, toLocalDate } from '@/domain/period';
 import { nextDayOfMonth } from '@/domain/wallets';
+import { track } from '@/lib/analytics';
 import { uuidv7 } from '@/lib/id';
 import { CASH_ACCOUNT_ID, useOnboarding } from './store';
 
@@ -126,5 +127,9 @@ export async function completeOnboarding(d: DB) {
         source: 'nl',
       });
     }
+  });
+  track({
+    name: 'onboarding_completed',
+    props: { accounts: s.accounts.filter((a) => parseAmount(a.amount) || a.id !== CASH_ACCOUNT_ID).length, recurring: s.recurring.filter((r) => parseAmount(r.amount)).length },
   });
 }

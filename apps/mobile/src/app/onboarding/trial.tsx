@@ -15,6 +15,7 @@ export default function Trial() {
   };
   return (
     <Paywall
+      source="onboarding"
       subtitle={LAUNCH_OFFER ? 'Lansmana özel fiyatla, 7 gün ücretsiz dene.' : '7 gün ücretsiz dene, istediğin zaman iptal et.'}
       onClose={() => finish(false)}
       onUnlocked={() => finish(true)}

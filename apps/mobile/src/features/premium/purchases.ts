@@ -3,6 +3,7 @@ import Purchases, { type CustomerInfo, type PurchasesPackage, type PurchasesStor
 import { create } from 'zustand';
 
 import { refreshAiQuota } from '@/lib/ai';
+import { track } from '@/lib/analytics';
 import { api } from '@/lib/api';
 import { getInstallId } from '@/lib/install-id';
 import { usePremium } from './store';
@@ -132,10 +133,14 @@ export type PurchaseResult = 'ok' | 'cancelled' | 'pending' | 'unavailable' | 'e
 
 export async function purchase(offer: PlanOffer | null): Promise<PurchaseResult> {
   if (!configured || !offer) return 'unavailable';
+  const plan = offer.pkg.packageType === Purchases.PACKAGE_TYPE.ANNUAL ? 'yearly' : 'monthly';
+  track({ name: 'purchase_started', props: { plan } });
   try {
     const { customerInfo } = await Purchases.purchasePackage(offer.pkg);
     apply(customerInfo);
-    return customerInfo.entitlements.active[ENTITLEMENT] ? 'ok' : 'pending';
+    const active = customerInfo.entitlements.active[ENTITLEMENT];
+    if (active) track({ name: 'subscribed', props: { plan, trial: active.periodType === 'TRIAL' } });
+    return active ? 'ok' : 'pending';
   } catch (e) {
     const err = e as { userCancelled?: boolean | null; code?: string };
     if (err.userCancelled || err.code === Purchases.PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return 'cancelled';
@@ -150,6 +155,7 @@ export async function restore(): Promise<'restored' | 'none' | 'unavailable' | '
   try {
     const info = await Purchases.restorePurchases();
     apply(info);
+    if (info.entitlements.active[ENTITLEMENT]) track({ name: 'purchase_restored' });
     return info.entitlements.active[ENTITLEMENT] ? 'restored' : 'none';
   } catch {
     return 'error';

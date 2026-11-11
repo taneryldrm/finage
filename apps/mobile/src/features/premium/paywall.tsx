@@ -7,6 +7,7 @@ import { OptionRow } from '@/components/option-row';
 import { PrimaryButton } from '@/components/primary-button';
 import { Screen } from '@/components/screen';
 import { useToast } from '@/components/toast';
+import { track } from '@/lib/analytics';
 import { legalUrls } from '@/lib/config';
 import { fonts, type, useTheme } from '@/theme';
 import { loadOffers, purchase, purchasesEnabled, restore, useOffers, type PlanOffer } from './purchases';
@@ -38,19 +39,22 @@ function yearlyTexts(o: PlanOffer | null) {
 
 type Props = {
   subtitle: string;
+  /** Where the paywall was opened from, for the revenue funnel (docs/12 §9). */
+  source: 'onboarding' | 'premium';
   onClose: () => void;
   /** Called after a successful purchase or restore. */
   onUnlocked: () => void;
 };
 
 /** PAY-01 — shared by the onboarding trial offer (ONB-10) and Premium (Ayarlar, kota, kilitli özellik). */
-export function Paywall({ subtitle, onClose, onUnlocked }: Props) {
+export function Paywall({ subtitle, source, onClose, onUnlocked }: Props) {
   const { colors } = useTheme();
   const toast = useToast((s) => s.show);
   const offers = useOffers();
   const [plan, setPlan] = useState<'yearly' | 'monthly'>('yearly');
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
 
+  useEffect(() => track({ name: 'paywall_shown', props: { source } }), [source]);
   useEffect(() => {
     if (offers.status === 'idle' || offers.status === 'unavailable') loadOffers();
     // eslint-disable-next-line react-hooks/exhaustive-deps

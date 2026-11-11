@@ -7,6 +7,7 @@ export default function Premium() {
   const { title } = useLocalSearchParams<{ title?: string }>();
   return (
     <Paywall
+      source="premium"
       subtitle={title ?? 'Daha az uğraş, daha çok biriktir.'}
       onClose={() => router.back()}
       onUnlocked={() => router.replace('/premium/welcome')}
