@@ -122,6 +122,13 @@
             }
           ]
         }
+      ],
+      [
+        "@sentry/react-native",
+        {
+          "organization": "playmyjam",
+          "project": "react-native"
+        }
       ]
     ],
     "experiments": {

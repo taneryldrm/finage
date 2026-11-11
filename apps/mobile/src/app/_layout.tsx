@@ -18,14 +18,17 @@ import { PriceSync } from '@/features/assets/price-sync-host';
 import { NotificationScheduler } from '@/features/notifications/scheduler';
 import { PurchasesHost } from '@/features/premium/purchases-host';
 import { BackupScheduler } from '@/features/settings/backup-scheduler';
+import { CrashSync } from '@/features/settings/crash-sync';
 import { ThemeSync } from '@/features/settings/theme-sync';
 import { WidgetSync } from '@/widget/widget-sync';
+import { initSentry, reportError } from '@/lib/sentry';
 import { QaDriver } from '@/dev/qa-driver';
 import { QA_NONCE, QA_ROUTE } from '@/dev/route';
 
 const QA_KEY = `${QA_ROUTE}#${QA_NONCE}`;
 import { ThemeProvider, useTheme } from '@/theme';
 
+initSentry();
 SplashScreen.preventAutoHideAsync();
 
 function RootStack() {
@@ -42,6 +45,7 @@ function RootStack() {
       <PriceSync />
       <BackupScheduler />
       <ThemeSync />
+      <CrashSync />
       <WidgetSync />
       {/* One global toast above every screen and modal (iOS modals need a full-window overlay). */}
       {Platform.OS === 'ios' ? (
@@ -78,7 +82,8 @@ export default function RootLayout() {
 }
 
 /** SYS-03 — Genel hata (route-level error boundary). */
-export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => reportError(error), [error]);
   return (
     <StateScreen icon="uyari" title="Bir şeyler ters gitti" body="Verilerin güvende; sadece bu ekran yüklenemedi.">
       <PrimaryButton label="Tekrar dene" onPress={retry} />
