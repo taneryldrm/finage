@@ -127,7 +127,7 @@
         "@sentry/react-native",
         {
           "organization": "playmyjam",
-          "project": "react-native"
+          "project": "finage-mobile"
         }
       ]
     ],
