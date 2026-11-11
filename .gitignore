@@ -11,3 +11,7 @@ web-build/
 # Gradle cache / build output of native modules
 **/android/.gradle/
 apps/mobile/modules/*/android/build/
+
+# Store API keys (never commit)
+*.p8
+*service-account*.json

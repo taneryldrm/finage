@@ -98,6 +98,7 @@ export default function Ask() {
     if (r.actions.length) return void (await say({ text: 'İşlemleri aşağıda görebilirsin.', actions: r.actions }));
     const a = local();
     if (a) return void (await say({ ...a, local: true }));
+    if (r.reason === 'quota') router.push({ pathname: '/premium/quota', params: { kind: 'ask' } });
     await say({
       text:
         r.reason === 'quota'

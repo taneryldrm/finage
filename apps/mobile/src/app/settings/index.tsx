@@ -81,7 +81,7 @@ export default function Settings() {
         <Group title="AI ve Premium">
           {[
             <MenuRow key="1" icon="isilti" title="AI ve gizlilik" value={me[0]?.aiConsent ? 'Açık' : 'Kapalı'} onPress={go('/settings/ai')} />,
-            <MenuRow key="2" icon="yildiz" title="Premium" value={premium.plan === 'free' ? 'Ücretsiz plan' : premium.product === 'monthly' ? 'Aylık' : 'Yıllık'} onPress={go(premium.plan === 'free' ? '/premium' : '/premium/status')} />,
+            <MenuRow key="2" icon="yildiz" title="Premium" value={premium.plan === 'free' ? 'Ücretsiz plan' : premium.plan === 'trial' ? 'Deneme' : premium.product === 'monthly' ? 'Aylık' : 'Yıllık'} onPress={go(premium.plan === 'free' ? '/premium' : '/premium/status')} />,
           ]}
         </Group>
         <Group title="Destek">

@@ -11,11 +11,12 @@ import { inflationLens } from '@/domain/insights';
 import { MONTHS, MONTHS_SHORT, toLocalDate } from '@/domain/period';
 import { useRangeTx } from '@/features/reports/queries';
 import { type, useTheme } from '@/theme';
+import { PremiumGate } from '@/features/premium/premium-gate';
 
 const lira = (k: number) => `${k < 0 ? '−' : ''}${Math.abs(Math.round(k / 100)).toLocaleString('tr-TR')} ₺`;
 
 /** REP-03 — Karşılaştırma (last two full months, price vs. quantity effect). */
-export default function Compare() {
+function Compare() {
   const { colors } = useTheme();
   const [tab, setTab] = useState<'a' | 'b' | 'diff'>('diff');
   const today = new Date();
@@ -144,5 +145,14 @@ export default function Compare() {
         </>
       ) : null}
     </Page>
+  );
+}
+
+/** Premium report (docs/11 §3). */
+export default function CompareScreen() {
+  return (
+    <PremiumGate title="Dönem karşılaştırmasını gör" body="Son iki ayını kategori kategori karşılaştır, farkın nereden geldiğini gör. Premium ile açılır.">
+      <Compare />
+    </PremiumGate>
   );
 }

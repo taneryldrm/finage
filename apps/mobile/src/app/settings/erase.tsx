@@ -14,6 +14,7 @@ import { seedIfEmpty } from '@/db/seed';
 import { fonts, type, useTheme } from '@/theme';
 import { api } from '@/lib/api';
 import { resetInstallId } from '@/lib/install-id';
+import { switchPurchasesUser } from '@/features/premium/purchases';
 import { deleteLocalBackups } from '@/platform/backup';
 import { ablative, dative } from '@/domain/tr';
 
@@ -44,6 +45,7 @@ export default function Erase() {
     await SecureStore.deleteItemAsync('finage.recovery.code');
     deleteLocalBackups();
     await resetInstallId();
+    await switchPurchasesUser();
     await seedIfEmpty(d);
     router.dismissAll();
     router.replace('/onboarding/welcome');

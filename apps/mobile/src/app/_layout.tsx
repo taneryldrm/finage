@@ -16,6 +16,7 @@ import { PrimaryButton } from '@/components/primary-button';
 import { DatabaseProvider } from '@/db/provider';
 import { PriceSync } from '@/features/assets/price-sync-host';
 import { NotificationScheduler } from '@/features/notifications/scheduler';
+import { PurchasesHost } from '@/features/premium/purchases-host';
 import { BackupScheduler } from '@/features/settings/backup-scheduler';
 import { ThemeSync } from '@/features/settings/theme-sync';
 import { WidgetSync } from '@/widget/widget-sync';
@@ -36,6 +37,7 @@ function RootStack() {
         <Stack.Screen name="ai-off" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
         <Stack.Screen name="text-prompt" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
       </Stack>
+      <PurchasesHost />
       <NotificationScheduler />
       <PriceSync />
       <BackupScheduler />

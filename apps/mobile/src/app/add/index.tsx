@@ -87,6 +87,8 @@ export default function QuickAdd() {
           router.push('/add/preview');
           return;
         }
+        // Monthly AI quota spent (free plan): offer Premium or the manual form (PAY-02).
+        if (r.reason === 'quota') return void router.push({ pathname: '/premium/quota', params: { kind: 'nl' } });
         if (r.reason === 'empty' && r.clarification) setAiNote(r.clarification);
         else if (r.reason !== 'empty' && r.reason !== 'fallback') setAiNote(AI_FAILURE_TEXT[r.reason]);
       }

@@ -12,11 +12,12 @@ import { formatMoney } from '@/domain/money';
 import { MONTHS, MONTHS_SHORT, toLocalDate } from '@/domain/period';
 import { useRangeTx } from '@/features/reports/queries';
 import { useTheme } from '@/theme';
+import { PremiumGate } from '@/features/premium/premium-gate';
 
 const lira = (k: number) => formatMoney(k, { cents: false });
 
 /** REP-02 — Kategori detayı. */
-export default function CategoryReport() {
+function CategoryReport() {
   const { colors } = useTheme();
   const { key } = useLocalSearchParams<{ key: string }>();
   const name = categoryByKey(key)?.name ?? key;
@@ -68,5 +69,14 @@ export default function CategoryReport() {
         </Group>
       ) : null}
     </Page>
+  );
+}
+
+/** Premium report (docs/11 §3). */
+export default function CategoryReportScreen() {
+  return (
+    <PremiumGate title="Kategori detayını gör" body="Bir kategoride son 6 ayını ve en çok harcadığın yerleri gör. Premium ile açılır.">
+      <CategoryReport />
+    </PremiumGate>
   );
 }

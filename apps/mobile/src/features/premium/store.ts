@@ -1,11 +1,24 @@
 import { create } from 'zustand';
 
 /**
- * Entitlement state. Purchases go through RevenueCat (docs/11 §2); until the SDK is wired the app runs on the free plan.
+ * Entitlement state, mirrored from RevenueCat's `premium` entitlement (docs/11 §2) by features/premium/purchases.ts.
+ * `trial` = the store's free trial is running; `premium` = paid. Without RevenueCat keys the app stays on `free`.
  */
-type Plan = 'free' | 'trial' | 'premium';
-type PremiumState = { plan: Plan; product: 'yearly' | 'monthly' | null; trialEndsAt: string | null; renewsAt: string | null; set: (p: Partial<Omit<PremiumState, 'set'>>) => void };
-export const usePremium = create<PremiumState>((set) => ({ plan: 'free', product: null, trialEndsAt: null, renewsAt: null, set: (p) => set(p) }));
+export type Plan = 'free' | 'trial' | 'premium';
+type PremiumState = {
+  plan: Plan;
+  product: 'yearly' | 'monthly' | null;
+  trialEndsAt: string | null;
+  /** Next renewal, or the end of access when `willRenew` is false (cancelled). */
+  renewsAt: string | null;
+  willRenew: boolean;
+  set: (p: Partial<Omit<PremiumState, 'set'>>) => void;
+};
+export const usePremium = create<PremiumState>((set) => ({ plan: 'free', product: null, trialEndsAt: null, renewsAt: null, willRenew: false, set: (p) => set(p) }));
+
+/** True while the trial runs or the subscription is paid. */
+export const isPremium = (plan: Plan) => plan !== 'free';
+export const useIsPremium = () => usePremium((s) => isPremium(s.plan));
 
 export const QUOTAS = { nl: 15, receipt: 3, ask: 30, buy: 1 } as const;
 export const PRICES = { yearly: '799,99 ₺', yearlyMonthly: '66,67 ₺', monthly: '99,99 ₺', launchYearly: '399,99 ₺' } as const;

@@ -11,6 +11,7 @@ import { buyDecisions, transactions } from '@/db/schema';
 import { limitAlerts, planNotifications } from '@/domain/notifications';
 import { toLocalDate } from '@/domain/period';
 import { useLimits } from '@/features/limits/queries';
+import { usePremium } from '@/features/premium/store';
 import { useSetting } from '@/features/settings/use-setting';
 import { useUpcoming } from '@/features/upcoming/use-upcoming';
 
@@ -19,6 +20,7 @@ Notifications.setNotificationHandler({
 });
 
 const WEEKLY_ID = 'weekly-summary';
+const TRIAL_ID = 'trial-ending';
 const RESCHEDULE_DEBOUNCE_MS = 1500;
 
 /** Bumped when the OS permission changes (granted from Settings), so the queue is rebuilt without waiting for data changes. */
@@ -77,7 +79,9 @@ export function NotificationScheduler() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [day, JSON.stringify(prefs), upcoming.map((u) => `${u.key}|${u.date}|${u.amount}`).join(','), loggedToday, buys.map((b) => `${b.id}@${b.remindAt}`).join(',')],
   );
-  const signature = useMemo(() => `${prefs.weekly}|${plan.map((n) => `${n.id}@${n.at.getTime()}|${n.body}`).join(',')}`, [plan, prefs.weekly]);
+  // Store trials renew silently (Apple sends no reminder): warn a day before so cancelling is never a surprise.
+  const trialEndsAt = usePremium((p) => (p.plan === 'trial' && p.willRenew ? p.trialEndsAt : null));
+  const signature = useMemo(() => `${prefs.weekly}|${trialEndsAt}|${plan.map((n) => `${n.id}@${n.at.getTime()}|${n.body}`).join(',')}`, [plan, prefs.weekly, trialEndsAt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +102,13 @@ export function NotificationScheduler() {
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.at, channelId: 'default' },
         });
       }
+      const trialAt = trialEndsAt ? new Date(new Date(trialEndsAt).getTime() - 24 * 3600_000) : null;
+      if (trialAt && trialAt.getTime() > Date.now() && !cancelled)
+        await Notifications.scheduleNotificationAsync({
+          identifier: TRIAL_ID,
+          content: { title: 'Premium deneme süren yarın bitiyor', body: 'Devam etmek istemiyorsan mağazadan iptal edebilirsin; etmezsen aboneliğin başlar.', data: { url: '/premium/status' } },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: trialAt, channelId: 'default' },
+        });
     }, RESCHEDULE_DEBOUNCE_MS);
     return () => {
       cancelled = true;

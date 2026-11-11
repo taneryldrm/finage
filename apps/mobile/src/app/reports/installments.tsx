@@ -9,9 +9,10 @@ import { TransactionRow } from '@/components/transaction-row';
 import { formatMoney } from '@/domain/money';
 import { MONTHS, MONTHS_SHORT, shortDate, toLocalDate } from '@/domain/period';
 import { useUpcomingInstallments } from '@/features/reports/queries';
+import { PremiumGate } from '@/features/premium/premium-gate';
 
 /** REP-04 — Taksit takvimi. */
-export default function Installments() {
+function Installments() {
   const rows = useUpcomingInstallments();
   const now = new Date();
   const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1));
@@ -44,5 +45,14 @@ export default function Installments() {
         </Group>
       ))}
     </Page>
+  );
+}
+
+/** Premium report (docs/11 §3). */
+export default function InstallmentsScreen() {
+  return (
+    <PremiumGate title="Taksit takvimini gör" body="Önümüzdeki aylarda hangi taksitlerin ne kadar tuttuğunu tek ekranda gör. Premium ile açılır.">
+      <Installments />
+    </PremiumGate>
   );
 }

@@ -10,8 +10,8 @@ export type QuotaKind = keyof (typeof QUOTAS)['free'];
 export type Plan = 'free' | 'premium';
 
 /**
- * Plan comes from the server, never from the client. The RevenueCat webhook (pending, D-72) writes
- * `plan:<installId>`; until then everyone is on the free plan.
+ * Plan comes from the server, never from the client. `plan:<installId>` is written from RevenueCat by
+ * lib/premium.ts (POST /api/premium/sync and the webhook) and expires with the entitlement; trial counts as premium.
  */
 export async function planOf(install: string): Promise<Plan> {
   return (await kv.get<Plan>(`plan:${install}`)) === 'premium' ? 'premium' : 'free';

@@ -14,12 +14,14 @@ import { formatMoney } from '@/domain/money';
 import { MONTHS, MONTHS_SHORT, toLocalDate } from '@/domain/period';
 import { useRangeTx } from '@/features/reports/queries';
 import { useTheme } from '@/theme';
+import { useIsPremium } from '@/features/premium/store';
 
 type Range = 'month' | '6m' | 'year';
 const lira = (k: number) => formatMoney(k, { cents: false });
 
 /** REP-01 — Raporlar. */
 export default function Reports() {
+  const premium = useIsPremium();
   const { colors } = useTheme();
   const [range, setRange] = useState<Range>('month');
   const now = new Date();
@@ -105,9 +107,9 @@ export default function Reports() {
         </Group>
       ) : null}
       <Card>
-        <MenuRow icon="rapor" title="Dönem karşılaştırma" onPress={() => router.push('/reports/compare')} />
+        <MenuRow icon="rapor" title="Dönem karşılaştırma" value={premium ? undefined : 'Premium'} onPress={() => router.push('/reports/compare')} />
         <Divider />
-        <MenuRow icon="kart" title="Taksit takvimi" onPress={() => router.push('/reports/installments')} />
+        <MenuRow icon="kart" title="Taksit takvimi" value={premium ? undefined : 'Premium'} onPress={() => router.push('/reports/installments')} />
       </Card>
     </Page>
   );

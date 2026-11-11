@@ -15,11 +15,12 @@ import { useTxLite } from '@/features/coach/use-tx-lite';
 import { fonts, type, useTheme } from '@/theme';
 import { ablative, dative } from '@/domain/tr';
 import { useSetting } from '@/features/settings/use-setting';
+import { PremiumGate } from '@/features/premium/premium-gate';
 
 const lira = (k: number) => `${Math.round(k / 100).toLocaleString('tr-TR')} ₺`;
 
 /** COACH-03 — Öneri detayı (enflasyon lensi). Compares the last two full months. */
-export default function Lens() {
+function Lens() {
   const { colors } = useTheme();
   const { category = 'market' } = useLocalSearchParams<{ category?: string }>();
   const txs = useTxLite();
@@ -111,5 +112,14 @@ export default function Lens() {
       </View>
       <PrimaryButton label={`${dative(name)} limit koy`} onPress={() => router.push({ pathname: '/limits/new', params: { category } })} />
     </Page>
+  );
+}
+
+/** Premium report (docs/11 §3). */
+export default function LensScreen() {
+  return (
+    <PremiumGate title="Enflasyon lensini aç" body="Harcamandaki artışın zamdan mı yoksa daha çok almaktan mı geldiğini gör. Premium ile açılır.">
+      <Lens />
+    </PremiumGate>
   );
 }

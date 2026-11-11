@@ -10,6 +10,7 @@ import { PrimaryButton } from '@/components/primary-button';
 import { buildWeeklyDigest, weekStart } from '@/domain/insights';
 import { addDaysLocal, fromLocalDate, MONTHS_SHORT } from '@/domain/period';
 import { useTxLite } from '@/features/coach/use-tx-lite';
+import { useIsPremium } from '@/features/premium/store';
 import { fonts, type, useTheme } from '@/theme';
 
 const num = (k: number) => Math.round(k / 100).toLocaleString('tr-TR');
@@ -24,13 +25,16 @@ export default function Weekly() {
   const week = weekStart(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
   const cards = useMemo(() => buildWeeklyDigest(txs, week), [txs, week]);
   const [i, setI] = useState(0);
+  const premium = useIsPremium();
   const card = cards[Math.min(i, cards.length - 1)];
+  // Free plan: the first card, then one locked card that leads to the paywall.
+  const locked = !premium && i >= 1;
   const s = fromLocalDate(week);
   const e = fromLocalDate(addDaysLocal(week, 6));
   const range = s.getMonth() === e.getMonth() ? `${s.getDate()}–${e.getDate()} ${MONTHS_SHORT[e.getMonth()]}` : `${s.getDate()} ${MONTHS_SHORT[s.getMonth()]} – ${e.getDate()} ${MONTHS_SHORT[e.getMonth()]}`;
 
   if (!card) return null;
-  const next = () => (i < cards.length - 1 ? setI(i + 1) : router.back());
+  const next = () => (!locked && i < cards.length - 1 ? setI(i + 1) : router.back());
 
   return (
     <Pressable onPress={next} style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 34), gap: 24 }}>
@@ -48,6 +52,17 @@ export default function Weekly() {
         </Pressable>
       </View>
       <View style={{ height: 16 }} />
+      {locked ? (
+        <>
+          <Icon name="kilit" size={28} color={colors.textPrimary} />
+          <Text style={{ fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.2, color: colors.textPrimary }}>Haftanın {cards.length - 1} kartı daha var</Text>
+          <Text style={[type.rowTitle, { color: colors.textPrimary }]}>Kategorilerin, limitlerin ve sana özel önerilerle haftalık özetinin tamamı Premium&apos;da.</Text>
+          <View style={{ flex: 1 }} />
+          <PrimaryButton label="Tam haftalık özetini gör" onPress={() => router.replace({ pathname: '/premium', params: { title: 'Tam haftalık özetini gör' } })} />
+          <Text style={[type.meta, { color: colors.textSecondary, textAlign: 'center' }]}>Kapatmak için dokun</Text>
+        </>
+      ) : (
+        <>
       <Text style={{ fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.2, color: colors.textPrimary }}>{card.title}</Text>
       <HeroAmount value={card.amount} sign={card.sign ?? 'none'} />
       {card.bars ? <BarChart title={card.barsTitle ?? ''} bars={card.bars} format={num} /> : null}
@@ -55,6 +70,8 @@ export default function Weekly() {
       <View style={{ flex: 1 }} />
       {card.action ? <PrimaryButton label={card.action.label} onPress={() => router.push(card.action!.href as never)} /> : null}
       <Text style={[type.meta, { color: colors.textSecondary, textAlign: 'center' }]}>{i < cards.length - 1 ? 'Sonraki için dokun' : 'Kapatmak için dokun'}</Text>
+        </>
+      )}
     </Pressable>
   );
 }
