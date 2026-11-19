@@ -96,7 +96,7 @@ Sınırsız AI kayıt ve fiş, tam haftalık özet, tüm içgörüler, Finage'a 
 Yıllık 799,99 ₺ (7 gün ücretsiz) veya aylık 99,99 ₺.
 
 Finage yatırım danışmanlığı değildir.
-Gizlilik: https://<alan>/gizlilik · Koşullar: https://<alan>/kosullar
+Gizlilik: https://www.finage.tech/gizlilik · Kullanım Koşulları (EULA): https://www.finage.tech/kosullar
 ```
 
 ### 4.2 Ekran görüntüsü senaryosu (8 kare, Figma `99 Store Assets`)
@@ -131,7 +131,17 @@ Boyutlar: iPhone 6,9" ve 6,5"; Android telefon (1080 × 1920+). Google Play öne
 | Google — hedef API seviyesi | Eski hedef SDK | Güncel Expo SDK ile güncel hedef API |
 | Her iki mağaza — isim/marka | Benzer isim itirazı | §1 kontrolü |
 
-**İnceleme notu (taslak):** "Finage hesap gerektirmez; tüm veri cihazda saklanır. Örnek veri için hoş geldin ekranında logoya 5 kez dokunun → 'Örnek veriyle dene'. AI özellikleri için gizlilik ekranındaki AI onay kutusunu işaretleyin. Abonelik sandbox ile test edilebilir."
+**İnceleme notu (güncel, 2026-11-19):**
+```
+Finage does not require an account; all financial data is stored on the device (encrypted SQLite).
+Sample data: on the first (welcome) screen, long-press the Finage logo for ~1 second → the app loads demo data and opens Home.
+AI features (natural-language entry, receipt reading, "Finage'a Sor" chat) require the AI consent checkbox on the privacy step
+(or Settings → AI ve gizlilik). AI requests go through our server to Google Gemini via Vercel AI Gateway with zero data retention;
+no personal identifiers are sent. Each AI chat answer has a "Bildir" (report) link.
+Subscriptions (Finage Premium, yearly with 7-day free trial / monthly) can be tested with a sandbox account: Settings → Premium.
+"Restore" is on the paywall. Delete all data: Settings → Tüm verileri sil. Finage gives no investment advice and executes no
+payments, loans or trades.
+```
 
 ---
 
