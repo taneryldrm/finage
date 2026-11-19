@@ -143,6 +143,8 @@
 | D-55 | Yayın öncesi yalnızca iç test (3–5 kişi, 2–3 gün) | T+C | 2 haftalık hedef |
 | D-56 | Aşamalı yayın: Android %20 → %50 → %100; iOS ilk sürüm elle yayın, güncellemelerde phased release | T+C | |
 | D-57 | İsim/marka kontrolü tasarımdan önce (G0) | C | Yurt dışında aynı adlı finans veri şirketi · ⏳ O-01 |
+| D-79 | v1.0 AI: Gemini 2.5 Flash, AI Gateway **ücretsiz** kredilerle yayına çıkar; tüm çağrılarda ZDR + eğitim yasağı; onay metinlerinde sağlayıcı adı (Apple 5.1.2(i)) | T | 2026-11-19 · Risk: kredi biterse AI kapanır (uygulama yedek yola düşer) → inceleme dönemi izlenir |
+| D-80 | Mağaza ekran görüntüleri Taner'in Xiaomi cihazından (adb) demo veriyle alınır; konsollar API ile, API dışı formlar Claude in Chrome ile doldurulur | T | 2026-11-19 |
 
 ---
 
