@@ -2,7 +2,7 @@ import { generateText, modelMessageSchema, tool, type ModelMessage } from 'ai';
 import { z } from 'zod';
 
 import { HttpError } from '@/lib/http';
-import { modelFor } from './config';
+import { modelFor, PROVIDER_OPTIONS } from './config';
 import { hasAdvice, unknownNumbers } from './guard';
 import { ASK_RULES } from './rules';
 import { logMetric } from './run';
@@ -286,6 +286,7 @@ export async function runAsk(raw: z.infer<typeof askInput>, plan: string) {
 
   const res = await generateText({
     model,
+    providerOptions: PROVIDER_OPTIONS,
     instructions: `${ASK_RULES}\n\n${ASK_PROMPT}\n\n${contextBlock(raw.context)}`,
     messages,
     tools: ASK_TOOLS,
@@ -311,6 +312,7 @@ export async function runAsk(raw: z.infer<typeof askInput>, plan: string) {
     const nudge: ModelMessage = { role: 'user', content: 'Bu değişikliği gerçekten yapmak için ilgili aracı şimdi çağır. Araç çağırmadan "yaptım" deme.' };
     const forced = await generateText({
       model,
+      providerOptions: PROVIDER_OPTIONS,
       instructions: `${ASK_RULES}\n\n${ASK_PROMPT}\n\n${contextBlock(raw.context)}`,
       messages: [...messages, nudge],
       tools: ASK_TOOLS,
@@ -337,6 +339,7 @@ export async function runAsk(raw: z.infer<typeof askInput>, plan: string) {
     // Gemini sometimes ends a tool round with an empty message; ask once more for the wrap-up text, tools off.
     const again = await generateText({
       model,
+      providerOptions: PROVIDER_OPTIONS,
       instructions: `${ASK_RULES}\n\n${ASK_PROMPT}\n\n${contextBlock(raw.context)}`,
       messages: [...messages, ...res.responseMessages, { role: 'user', content: 'Az önceki araç sonuçlarına göre bana kısa cevabını yaz.' }],
       toolChoice: 'none',

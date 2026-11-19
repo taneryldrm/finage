@@ -6,9 +6,11 @@ export const metadata = { title: 'Gizlilik Politikası' };
 const INVENTORY = [
   ['İşlemler, cüzdanlar, varlıklar, borçlar, limitler, hedefler, abonelikler', 'Telefonunda, şifreli', 'Hayır'],
   ['İsim (hitap), gelir aralığı, maaş günü', 'Telefonunda', 'Hayır (gelir aralığı AI özetine girebilir)'],
-  ['Fiş fotoğrafı', 'Geçici dosya; okunduktan sonra silinir', 'Yalnızca onay verirsen, bir kez AI\'a (saklanmaz)'],
+  ['Fiş fotoğrafı', 'Geçici dosya; telefonda okunduktan sonra silinir', 'Hayır'],
+  ['Fiş metni (telefonda okunur, kart numarası maskelenir)', 'Bellekte', 'Yalnızca AI onayın varsa ve toplam okunamazsa, bir kez AI\'a (saklanmaz)'],
   ['AI için anonim özet ve yazdığın kayıt cümlesi', 'Bellekte', 'Geçici; sunucuda saklanmaz'],
   ['Varlık kodları (ör. USD, gram altın)', '—', 'Geçici; miktar asla gönderilmez'],
+  ['Bildirdiğin AI yanıtı (yalnızca yanıt metni)', 'Sunucu', '90 gün, inceleme için'],
   ['Paylaştığın borç linki (ad, tutar, vade)', 'Sunucu', '30 gün veya iptal edene kadar'],
   ['Anonim kurulum kimliği ve kota sayacı', 'Telefon + sunucu', '40 gün'],
   ['Abonelik durumu', 'Apple / Google, RevenueCat', 'Abonelik süresince (anonim kimlikle)'],
@@ -52,7 +54,7 @@ export default function Page() {
 
       <h2>Hizmet sağlayıcılar</h2>
       <p>
-        Yapay zekâ sağlayıcısı, Vercel (sunucu), Upstash (geçici anahtar-değer deposu), RevenueCat (abonelik), PostHog (anonim
+        Yapay zekâ sağlayıcısı {SITE.aiProvider}, Vercel (sunucu), Upstash (geçici anahtar-değer deposu), RevenueCat (abonelik), PostHog (anonim
         analitik, AB bölgesi) ve Sentry (çökme raporu). Bu sağlayıcılar yurt dışında bulunur; aktarım kapsamı KVKK Aydınlatma
         Metni&apos;nde açıklanmıştır.
       </p>

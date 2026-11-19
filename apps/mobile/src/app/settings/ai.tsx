@@ -12,7 +12,7 @@ import { TopBar } from '@/components/top-bar';
 import { useDb } from '@/db/provider';
 import { profile } from '@/db/schema';
 import { useSetting } from '@/features/settings/use-setting';
-import { legalUrls } from '@/lib/config';
+import { AI_PROVIDER, legalUrls } from '@/lib/config';
 import { fonts, type, useTheme } from '@/theme';
 
 const SAMPLE = `{
@@ -46,7 +46,7 @@ export default function AiPrivacy() {
         {[
           <View key="x" style={{ gap: 10, paddingVertical: 14, paddingHorizontal: 16 }}>
             <Text style={[type.note, { color: colors.textPrimary }]}>
-              Yalnızca o işlem için gereken anonim özet. Adın, kart numaran, notların ve kişi adların gönderilmez; gönderilen özet saklanmaz.
+              Yalnızca o işlem için gereken anonim özet, Finage sunucusu üzerinden {AI_PROVIDER} yapay zekâsına gider. Adın, kart numaran, notların ve kişi adların gönderilmez; gönderilen özet saklanmaz ve yapay zekâ eğitiminde kullanılmaz.
             </Text>
             <Text style={[type.group, { color: colors.textSecondary }]}>ÖRNEK İSTEK</Text>
             <View style={{ padding: 12, borderRadius: 8, backgroundColor: colors.canvas }}>
@@ -56,8 +56,6 @@ export default function AiPrivacy() {
         ]}
       </Group>
       <Card>
-        <MenuRow icon="isilti" title="Bu ay AI kullanımı" value="0 istek" chevron={false} />
-        <Divider />
         <MenuRow icon="belge" title="KVKK aydınlatma metni" onPress={() => WebBrowser.openBrowserAsync(legalUrls.kvkk)} />
       </Card>
     </Page>

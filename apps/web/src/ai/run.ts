@@ -1,7 +1,7 @@
 import { generateText, Output } from 'ai';
 
 import { HttpError } from '@/lib/http';
-import { modelFor, PROMPT_VERSION } from './config';
+import { modelFor, PROMPT_VERSION, PROVIDER_OPTIONS } from './config';
 import { hasAdvice, unknownNumbers } from './guard';
 import { SYSTEM_RULES, wrapInput } from './rules';
 import { TASKS, type TaskName } from './tasks';
@@ -28,6 +28,7 @@ export async function runTask(task: TaskName, input: unknown, plan: string) {
     try {
       const res = await generateText({
         model,
+        providerOptions: PROVIDER_OPTIONS,
         instructions: `${SYSTEM_RULES}\n\n${def.prompt}`,
         prompt: wrapInput(input),
         output: Output.object({ schema: def.output }),

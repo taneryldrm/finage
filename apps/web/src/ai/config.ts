@@ -18,3 +18,11 @@ export const aiConfigured = () => Boolean(process.env.VERCEL || process.env.VERC
 
 export const disabledTasks = () =>
   new Set((process.env.AI_DISABLED_TASKS ?? '').split(',').map((s) => s.trim()).filter(Boolean));
+
+/**
+ * Sent with every AI call: providers must not retain or train on Finage requests (docs/10, privacy policy, Apple 5.1.2(i)).
+ * The Gateway only routes to providers that honour both; verified with google/gemini-2.5-flash (Vertex).
+ */
+export const PROVIDER_OPTIONS = {
+  gateway: { zeroDataRetention: true, disallowPromptTraining: true },
+} as const;

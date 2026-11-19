@@ -7,11 +7,11 @@ import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
 import { Screen } from '@/components/screen';
 import { useOnboarding } from '@/features/onboarding/store';
-import { legalUrls } from '@/lib/config';
+import { AI_PROVIDER, legalUrls } from '@/lib/config';
 import { fonts, type, useTheme } from '@/theme';
 
 const POINTS = [
-  'AI özellikleri için yalnızca gereken anonim özet gönderilir. Adın, kart numaran, kişi adları gönderilmez.',
+  `AI özellikleri için yalnızca gereken anonim özet, Finage sunucusu üzerinden ${AI_PROVIDER} yapay zekâsına gönderilir. Adın, kart numaran, kişi adları gönderilmez.`,
   'Gönderilen özet saklanmaz ve yapay zekâ eğitiminde kullanılmaz.',
   "Anonim kullanım verisi uygulamayı geliştirmek için toplanır. Ayarlar'dan kapatabilirsin.",
 ];
@@ -73,7 +73,7 @@ export default function Privacy() {
         }}>
         <Checkbox checked={aiConsent} />
         <Text style={[type.note, { flex: 1, color: colors.textPrimary }]}>
-          AI özelliklerini kullanmak için anonim özetlerin işlenmesine onay veriyorum.
+          AI özelliklerini kullanmak için anonim özetlerimin {AI_PROVIDER} tarafından işlenmesine onay veriyorum.
         </Text>
       </Pressable>
       <Pressable accessibilityRole="link" hitSlop={8} onPress={() => WebBrowser.openBrowserAsync(legalUrls.kvkk)}>

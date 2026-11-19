@@ -18,3 +18,6 @@ export const STORE_URLS = {
  * Mail to *@finage.tech is forwarded by ImprovMX (receive only — replies go out from the personal inbox).
  */
 export const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? 'destek@finage.tech';
+
+/** Third-party AI named in every AI consent text (Apple 5.1.2(i)); keep in sync with the server's AI_MODEL and SITE.aiProvider. */
+export const AI_PROVIDER = 'Google Gemini';

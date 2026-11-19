@@ -50,7 +50,7 @@ export default function Page() {
 
       <h2>5. Aktarım</h2>
       <p>
-        Hizmetin sunulması için yapay zekâ sağlayıcısı, barındırma (Vercel), geçici veri deposu (Upstash), abonelik altyapısı
+        Hizmetin sunulması için yapay zekâ sağlayıcısı ({SITE.aiProvider}), barındırma (Vercel), geçici veri deposu (Upstash), abonelik altyapısı
         (RevenueCat), analitik (PostHog, AB bölgesi) ve hata izleme (Sentry) hizmet sağlayıcılarına, yalnızca yukarıdaki
         amaçlarla sınırlı olarak aktarım yapılabilir. Bu sağlayıcılar yurt dışındadır. Yapay zekâ işlemesi açık rızana
         bağlıdır; diğer aktarımlar KVKK md. 9&apos;da öngörülen güvencelerle yapılır. Mümkün olan her hizmette AB bölgesi

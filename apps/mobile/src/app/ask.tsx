@@ -6,6 +6,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { AiReport } from '@/components/ai-report';
 import { ChatBubble } from '@/components/chat-bubble';
 import { Icon } from '@/components/icon';
 import { TextAction } from '@/components/text-action';
@@ -198,6 +199,7 @@ export default function Ask() {
                 </View>
               ) : null}
               {c.local ? <Text style={[type.meta, { color: colors.textSecondary }]}>Verilerin telefonunda sorgulandı</Text> : null}
+              {m.role === 'assistant' && !c.local && c.text ? <AiReport source="ask" text={c.text} /> : null}
             </View>
           );
         })}
