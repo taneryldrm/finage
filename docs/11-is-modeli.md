@@ -71,6 +71,12 @@ Neden: Kullanıcı sayısı hedefi (90 günde 10.000 indirme) geniş bir ücrets
 
 **Kurallar:** Kapatma (X) her zaman görünür · fiyat, süre, otomatik yenileme ve iptal bilgisi açık · "Satın alımları geri yükle" · Koşullar ve Gizlilik linkleri · yanıltıcı geri sayım veya sahte indirim yok.
 
+**Deneme/ücret açıklaması (App Review 3.1.2(c) reddi, 2026-11-21, build 1.0.0 (7)):** Apple, deneme bitince ödeme alınacağının yeterince açık olmadığı gerekçesiyle reddetti; ücret bilgisi ekranın altında 11 pt gri metindeydi. Kural artık şöyle:
+- Satın alma düğmesinin **hemen üstünde**, ana metin renginde kalın bir satır: deneme süresi + deneme bitince alınacak tutar ("7 gün ücretsiz, sonra yıllık 799,99 ₺"; indirimli ilk dönem varsa "…sonra ilk yıl 399,99 ₺, ardından yıllık 799,99 ₺").
+- Altında açıklama: denemenin bitiş tarihi, ödemenin Apple ID / Google Play hesabından otomatik alınacağı, iptal edilmedikçe otomatik yenileneceği, dönem bitiminden en az 24 saat önce mağaza ayarlarından iptal.
+- Başlıklarda ve düğmede ücret bilgisi olmadan "ücretsiz dene, istediğin zaman iptal et" gibi ifadeler yok; mağaza ürününde olmayan bir indirim ("lansmana özel fiyat") başlıkta vaat edilmez.
+- Tüm tutarlar ve süreler mağaza ürününden okunur (`describeTerms`, `apps/mobile/src/features/premium/paywall.tsx`).
+
 **Deneyler (RevenueCat Experiments, lansman + 30 gün sonra):**
 1. Paywall başlığı: tasarruf odaklı vs. AI odaklı
 2. Onboarding paywall'u: göster vs. ilk haftalık özet sonrasına ertele

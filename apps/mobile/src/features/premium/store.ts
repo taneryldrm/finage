@@ -30,7 +30,3 @@ export const PRICES = { yearly: '799,99 ₺', yearlyMonthly: '66,67 ₺', monthl
  */
 export const LAUNCH_OFFER = true;
 
-export const yearlyOffer = () =>
-  LAUNCH_OFFER
-    ? { value: PRICES.launchYearly, subtitle: `İlk yıl · sonra ${PRICES.yearly} · 7 gün ücretsiz`, legal: `Deneme bitince yıllık ${PRICES.launchYearly} alınır, sonraki yıl ${PRICES.yearly} olarak yenilenir. İstediğin zaman iptal edebilirsin.` }
-    : { value: PRICES.yearly, subtitle: `ayda ${PRICES.yearlyMonthly} · 7 gün ücretsiz`, legal: `Deneme bitince yıllık ${PRICES.yearly} otomatik yenilenir. İstediğin zaman iptal edebilirsin.` };
