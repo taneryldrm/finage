@@ -147,6 +147,10 @@
 | D-80 | Mağaza ekran görüntüleri Taner'in Xiaomi cihazından (adb) demo veriyle alınır; konsollar API ile, API dışı formlar Claude in Chrome ile doldurulur | T | 2026-11-19 |
 | D-81 | Veri sorumlusu: Taner YILDIRIM (JamLabs Studio, şahıs işletmesi), vergi no yasal sayfalarda; telefon yalnızca App Review iletişiminde | T | 2026-11-19 |
 | D-82 | iOS: yalnızca Türkiye, ücretsiz; abonelik fiyatları Apple zorunluluğu nedeniyle 175 ülkeye eşdeğer fiyatla girildi (satış yalnız TR). v1.0 (7) + 2 abonelik 2026-11-19'da incelemeye gönderildi | T+C | Android ilk sürümde Play kademeli yayına izin vermiyor ("draft app") |
+| D-83 | Kredi kartında **güncel borç, kart limiti ve kullanılabilir limit ayrı ayrı** girilir (banka borcun limiti aşmasına izin verebildiği için biri diğerinden hesaplanmaz). Kullanılabilir limit girilen değerden başlar, karttaki her harcama/ödeme/gelecek taksitle birlikte değişir (`wallets.available_initial_minor`, migration 0002); girilmemişse limit − borç kullanılır | T | 2026-11-24 test geri bildirimi |
+| D-84 | **Değişken tutarlı düzenli giderler** (elektrik, su, doğalgaz varsayılan): tekrar kuralında `variable`; tutar isteğe bağlı tahmin, kural hiçbir zaman otomatik yazılmaz, "Tutarı gir" ile gerçek tutar ve tarih girilir, ödenen tutar bir sonraki ayın tahmini olur | T+C | 2026-11-24 |
+| D-85 | **Fiyat kaynakları genişledi** (D-74'ü günceller): TEFAS fonları `tefas.gov.tr/api/funds/fonGnlBlgSiraliGetir` (YAT+EMK+BYF, ~2.300 fon, eski /api/DB/Bind* 2026'da kapandı) · BIST Yahoo Finance chart API (~15 dk gecikmeli, kod başına 15 dk önbellek) · kripto CoinGecko 20 coin. Fiyat tablosu 30 dk'dan eskiyse istekle yenilenir; uygulama 15 dk'da bir ve Varlıklar ekranı açılınca çeker. 0,05 ₺ altı fonlar kuruş hassasiyetinde gösterilemediği için elle kalır | T | ⚠️ TEFAS ve Yahoo resmi/lisanslı API değil, kullanım koşulları belirsiz (O-09, O-10 açık) |
+| D-86 | Onboarding: klavye açıkken alttaki buton "Tamam" olur ve yalnızca klavyeyi kapatır; gün seçimleri satır içi ızgara yerine alt sayfada (DayPickerSheet, Modal) açılır. Widget'a Yenile butonu + "Güncellendi SS:DD" eklendi | T+C | 2026-11-24 |
 
 ---
 

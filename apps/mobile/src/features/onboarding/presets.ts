@@ -15,6 +15,8 @@ export type RecurringPreset = {
   serviceKey?: string;
   /** Default day of month; `payday` = the payday answer, otherwise today. */
   day?: number | 'payday';
+  /** Bill whose amount changes monthly (electricity…): the amount is optional, entered when paid. */
+  variable?: boolean;
 };
 
 const service = (key: string): RecurringPreset => {
@@ -36,9 +38,9 @@ export const RECURRING_GROUPS: { title: string; items: RecurringPreset[] }[] = [
     items: [
       { key: 'rent', name: 'Kira', kind: 'expense', categoryKey: 'rent', day: 1 },
       { key: 'dues', name: 'Aidat', kind: 'expense', categoryKey: 'rent', day: 1 },
-      { key: 'electricity', name: 'Elektrik', kind: 'expense', categoryKey: 'bills' },
-      { key: 'water', name: 'Su', kind: 'expense', categoryKey: 'bills' },
-      { key: 'gas', name: 'Doğalgaz', kind: 'expense', categoryKey: 'bills' },
+      { key: 'electricity', name: 'Elektrik', kind: 'expense', categoryKey: 'bills', variable: true },
+      { key: 'water', name: 'Su', kind: 'expense', categoryKey: 'bills', variable: true },
+      { key: 'gas', name: 'Doğalgaz', kind: 'expense', categoryKey: 'bills', variable: true },
       { key: 'internet', name: 'İnternet', kind: 'expense', categoryKey: 'bills' },
       { key: 'phone', name: 'Cep telefonu', kind: 'expense', categoryKey: 'bills' },
     ],

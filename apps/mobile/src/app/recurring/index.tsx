@@ -11,7 +11,7 @@ import { useDraft } from '@/features/transactions/draft';
 import { useDb } from '@/db/provider';
 import { fromLocalDate, shortDate, toLocalDate } from '@/domain/period';
 import { FREQ_LABEL } from '@/domain/recurring';
-import { confirmRecurring } from '@/features/recurring/processor';
+import { payRecurring } from '@/features/recurring/pay';
 import { useRules } from '@/features/recurring/queries';
 import { type, useTheme } from '@/theme';
 
@@ -34,10 +34,11 @@ export default function Recurring() {
       dateLabel={confirm ? shortDate(r.nextRunDate) : dayLabel(r)}
       category={r.category}
       amount={r.t.amount}
+      approx={r.t.variable}
       kind={r.t.type}
-      statusLabel={confirm ? 'Onayla' : r.pausedAt ? 'Duraklatıldı' : r.mode === 'auto' ? 'Otomatik' : 'Onaylı'}
+      statusLabel={confirm ? (r.t.variable ? 'Tutarı gir' : 'Onayla') : r.pausedAt ? 'Duraklatıldı' : r.mode === 'auto' ? 'Otomatik' : 'Onaylı'}
       done={!confirm && !r.pausedAt}
-      onPress={confirm ? () => confirmRecurring(d, r.id) : () => router.push({ pathname: '/recurring/[id]', params: { id: r.id } })}
+      onPress={confirm ? () => payRecurring(d, r) : () => router.push({ pathname: '/recurring/[id]', params: { id: r.id } })}
     />
   );
   return (

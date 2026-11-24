@@ -14,7 +14,7 @@ import { goals, transactions } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
 import { toLocalDate } from '@/domain/period';
 import { DayView, FUTURE_DAYS } from '@/features/home/day-view';
-import { confirmRecurring } from '@/features/recurring/processor';
+import { payRecurring } from '@/features/recurring/pay';
 import { useRules } from '@/features/recurring/queries';
 import { useUpcoming } from '@/features/upcoming/use-upcoming';
 import { useWalletsWithBalance } from '@/features/wallets/queries';
@@ -58,8 +58,8 @@ export default function Home() {
 
   const pendingCard = pending.length ? (
     <SuggestionCard
-      text={pending.length === 1 ? `${pending[0].title} (${lira(pending[0].t.amount)}) ${pending[0].t.type === 'income' ? 'yattı mı?' : 'ödendi mi?'}` : `${pending.length} tekrarlayan kayıt onay bekliyor`}
-      primary={pending.length === 1 ? { label: 'Onayla', onPress: () => confirmRecurring(database, pending[0].id) } : { label: 'Gör', onPress: () => router.push('/recurring') }}
+      text={pending.length === 1 ? (pending[0].t.variable ? `${pending[0].title} ödendi mi? Gelen tutarı gir.` : `${pending[0].title} (${lira(pending[0].t.amount)}) ${pending[0].t.type === 'income' ? 'yattı mı?' : 'ödendi mi?'}`) : `${pending.length} tekrarlayan kayıt onay bekliyor`}
+      primary={pending.length === 1 ? { label: pending[0].t.variable ? 'Tutarı gir' : 'Onayla', onPress: () => payRecurring(database, pending[0]) } : { label: 'Gör', onPress: () => router.push('/recurring') }}
       onPress={() => router.push('/recurring')}
     />
   ) : null;

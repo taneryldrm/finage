@@ -10,6 +10,11 @@ export type RecurringTemplate = {
   categoryId: string | null;
   merchant: string | null;
   note?: string | null;
+  /**
+   * Bills like electricity: the amount (and often the exact day) changes every month. `amount` is only an estimate
+   * (the last paid amount, 0 when unknown); each occurrence is entered by hand with the real figure.
+   */
+  variable?: boolean;
 };
 
 /** Next occurrence after `date`, keeping the anchor day (clamped to month length). */

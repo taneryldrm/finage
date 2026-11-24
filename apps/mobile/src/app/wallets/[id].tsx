@@ -18,7 +18,7 @@ import { formatMoney } from '@/domain/money';
 import { shortDate, toLocalDate } from '@/domain/period';
 import { WALLET_TYPE_LABEL, dayMonth, daysUntil, nextDayOfMonth } from '@/domain/wallets';
 import { useDraft } from '@/features/transactions/draft';
-import { useWalletsWithBalance } from '@/features/wallets/queries';
+import { availableLimit, useWalletsWithBalance } from '@/features/wallets/queries';
 import { type, useTheme } from '@/theme';
 import { possessive } from '@/domain/tr';
 
@@ -45,10 +45,9 @@ export default function WalletDetail() {
 
   const card = w.type === 'credit_card';
   const due = card && w.dueDay ? nextDayOfMonth(w.dueDay) : null;
-  // Future installments are not owed yet, but they already block the card limit.
-  const committed = -(w.balance + w.pending);
-  const remainingLimit = (w.creditLimitMinor ?? 0) - committed;
-  const used = card && w.creditLimitMinor ? Math.min(1, Math.max(0, committed / w.creditLimitMinor)) : 0;
+  // Future installments are not owed yet, but they already block the card limit (availableLimit counts them).
+  const available = availableLimit(w);
+  const used = card && w.creditLimitMinor && available != null ? Math.min(1, Math.max(0, 1 - available / w.creditLimitMinor)) : 0;
   const today = toLocalDate(new Date());
   const past = txs.filter(({ tx }) => tx.localDate <= today);
   const upcoming = txs.filter(({ tx }) => tx.localDate > today).reverse();
@@ -70,18 +69,22 @@ export default function WalletDetail() {
         sub={due ? `Son ödeme ${dayMonth(due)} · ${daysUntil(due)} gün kaldı` : undefined}
         subColor={due ? colors.brandStrong : undefined}
       />
-      {card && w.creditLimitMinor ? (
+      {card && (w.creditLimitMinor || available != null) ? (
         <View style={{ gap: 10, padding: 16, borderRadius: 12, backgroundColor: colors.surface, boxShadow: '0px 1px 2px rgba(0,0,0,0.05)' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={[type.note, { color: colors.textPrimary }]}>Limit {lira(w.creditLimitMinor)}</Text>
-            <Text style={[type.note, { color: colors.textSecondary }]}>%{Math.round(used * 100)} kullanıldı</Text>
+            <Text style={[type.note, { color: colors.textPrimary }]}>{w.creditLimitMinor ? `Limit ${lira(w.creditLimitMinor)}` : 'Limit girilmedi'}</Text>
+            {w.creditLimitMinor && available != null ? <Text style={[type.note, { color: colors.textSecondary }]}>%{Math.round(used * 100)} kullanıldı</Text> : null}
           </View>
-          <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.track, overflow: 'hidden' }}>
-            <View style={{ width: `${used * 100}%`, height: 8, backgroundColor: colors.textPrimary }} />
-          </View>
-          <Text style={[type.meta, { color: remainingLimit < 0 ? colors.brandStrong : colors.textSecondary }]}>
-            {remainingLimit < 0 ? `Limit ${lira(-remainingLimit)} aşıldı` : `Kalan limit ${lira(remainingLimit)}`}
-          </Text>
+          {w.creditLimitMinor && available != null ? (
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.track, overflow: 'hidden' }}>
+              <View style={{ width: `${used * 100}%`, height: 8, backgroundColor: colors.textPrimary }} />
+            </View>
+          ) : null}
+          {available != null ? (
+            <Text style={[type.meta, { color: available < 0 ? colors.brandStrong : colors.textSecondary }]}>
+              {available < 0 ? `Limit ${lira(-available)} aşıldı` : `Kullanılabilir limit ${lira(available)}`}
+            </Text>
+          ) : null}
         </View>
       ) : null}
       {card ? (

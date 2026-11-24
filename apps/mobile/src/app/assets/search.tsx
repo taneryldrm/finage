@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { Group } from '@/components/group';
@@ -7,16 +7,17 @@ import { Icon } from '@/components/icon';
 import { ListRow } from '@/components/list-row';
 import { Page } from '@/components/page';
 import { TopBar } from '@/components/top-bar';
-import { CATALOG, TYPE_ICON, type AssetType } from '@/domain/assets';
+import { CATALOG, TYPE_ICON, type AssetType, type CatalogItem } from '@/domain/assets';
+import { fetchFunds } from '@/features/assets/price-sync';
 import { fonts, type, useTheme } from '@/theme';
 
 const TITLE: Record<string, string> = { fx: 'Döviz seç', gold: 'Altın ve gümüş', fund: 'Fon ara', stock: 'Hisse ara', crypto: 'Kripto ara', other: 'Diğer varlık' };
 const NOTE: Record<string, string> = {
-  fund: "Fon fiyatları TEFAS'tan günde bir kez güncellenir.",
-  stock: 'Hisse fiyatları gün sonu kapanış fiyatıdır.',
-  fx: 'Kurlar günde bir kez güncellenir.',
-  gold: 'Altın fiyatları günde bir kez güncellenir.',
-  crypto: 'Kripto fiyatları günde bir kez güncellenir.',
+  fund: "Fon fiyatları TEFAS'tan alınır; fonlar günde bir fiyat açıklar.",
+  stock: "Hisse fiyatları Borsa İstanbul'dan yaklaşık 15 dk gecikmeli gelir. Listede olmayan hisseyi koduyla ekleyebilirsin.",
+  fx: 'Kurlar TCMB verisidir, günde bir kez açıklanır.',
+  gold: 'Altın ve gümüş fiyatları uygulamayı açtığında güncellenir.',
+  crypto: 'Kripto fiyatları uygulamayı açtığında güncellenir.',
   other: 'Fiyatı olmayan varlıklar için değeri sen girersin.',
 };
 const UNIT_LABEL: Record<string, string> = { fund: 'adet', stock: 'lot', other: 'adet' };
@@ -27,12 +28,25 @@ export default function AssetSearch() {
   const { type: kind = 'fund' } = useLocalSearchParams<{ type?: string }>();
   const [q, setQ] = useState('');
   const types: AssetType[] = kind === 'gold' ? ['gold', 'silver'] : [kind as AssetType];
+  // Funds: the whole TEFAS list (≈2.300) from the price service; the built-in few show while it loads or offline.
+  const [funds, setFunds] = useState<CatalogItem[]>([]);
+  useEffect(() => {
+    if (kind !== 'fund') return;
+    fetchFunds().then((fs) =>
+      setFunds(fs.map((f) => ({ code: `TEFAS:${f.code}`, name: f.code, detail: titleCase(f.name), type: 'fund', unit: 'share', unitLabel: 'adet' }))),
+    );
+  }, [kind]);
   const results = useMemo(() => {
     const needle = q.trim().toLocaleUpperCase('tr-TR');
-    return CATALOG.filter((c) => types.includes(c.type)).filter(
+    const builtIn = CATALOG.filter((c) => types.includes(c.type));
+    const codes = new Set(builtIn.map((c) => c.code));
+    const all = [...builtIn, ...funds.filter((f) => !codes.has(f.code))];
+    const hits = all.filter(
       (c) => !needle || c.name.toLocaleUpperCase('tr-TR').includes(needle) || (c.detail ?? '').toLocaleUpperCase('tr-TR').includes(needle),
     );
-  }, [q, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Exact code first; long lists are capped so typing stays fast.
+    return hits.sort((a, b) => Number(b.name.toLocaleUpperCase('tr-TR') === needle) - Number(a.name.toLocaleUpperCase('tr-TR') === needle)).slice(0, 60);
+  }, [q, kind, funds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (code: string, name: string) => router.push({ pathname: '/assets/trade', params: { code, name, type: kind } });
 
@@ -80,7 +94,7 @@ export default function AssetSearch() {
           <ListRow
             icon={TYPE_ICON[types[0]]}
             title={`${q.trim().toLocaleUpperCase('tr-TR')} olarak ekle`}
-            meta="Fiyatı alım sırasında sen girersin"
+            meta={kind === 'stock' || kind === 'fund' ? 'Kod doğruysa fiyatı otomatik güncellenir' : 'Fiyatı alım sırasında sen girersin'}
             onPress={() => {
               const code = q.trim().toLocaleUpperCase('tr-TR');
               const prefix = kind === 'stock' ? 'BIST:' : kind === 'fund' ? 'TEFAS:' : kind === 'crypto' ? 'CUSTOM:' : 'OTHER:';
@@ -93,3 +107,11 @@ export default function AssetSearch() {
     </Page>
   );
 }
+
+/** "AK PORTFÖY YENİ TEKNOLOJİLER" → "Ak Portföy Yeni Teknolojiler". */
+const titleCase = (s: string) =>
+  s
+    .toLocaleLowerCase('tr-TR')
+    .split(' ')
+    .map((w) => (w ? w[0].toLocaleUpperCase('tr-TR') + w.slice(1) : w))
+    .join(' ');

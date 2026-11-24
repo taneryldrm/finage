@@ -25,6 +25,8 @@ export type Draft = {
   /** 1 = peşin */
   installments: number;
   repeat: 'none' | 'weekly' | 'monthly' | 'yearly';
+  /** Set when paying a variable recurring rule: saving records the occurrence and moves the rule on. */
+  fromRuleId: string | null;
 };
 
 const initial = (): Draft => ({
@@ -43,6 +45,7 @@ const initial = (): Draft => ({
   dueDate: null,
   installments: 1,
   repeat: 'none',
+  fromRuleId: null,
 });
 
 export const useDraft = create<Draft & { set: (p: Partial<Draft>) => void; reset: (p?: Partial<Draft>) => void }>((set) => ({

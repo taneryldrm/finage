@@ -45,3 +45,16 @@ export function useWalletsWithBalance() {
   }
   return ws.map((w) => ({ ...w, balance: w.initialBalanceMinor + (delta.get(w.id) ?? 0), pending: later.get(w.id) ?? 0 })) as WalletWithBalance[];
 }
+
+/**
+ * Card's available limit right now. The entered value moves with every card entry since (a spend lowers it, a payment
+ * raises it), including future installments, which already block the limit. Without an entered value it falls back to
+ * limit − debt. null when neither is known. Banks can let the debt exceed the limit, so the three are kept separately.
+ */
+export function availableLimit(w: Pick<WalletWithBalance, 'type' | 'balance' | 'pending' | 'initialBalanceMinor' | 'creditLimitMinor' | 'availableInitialMinor'>) {
+  if (w.type !== 'credit_card') return null;
+  const moved = w.balance + w.pending - w.initialBalanceMinor;
+  if (w.availableInitialMinor != null) return w.availableInitialMinor + moved;
+  if (w.creditLimitMinor) return w.creditLimitMinor + w.balance + w.pending;
+  return null;
+}

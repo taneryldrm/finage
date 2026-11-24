@@ -23,6 +23,8 @@ export type Upcoming = {
   meta: string;
   href: string;
   pending?: boolean;
+  /** Variable bill: `amount` is an estimate. */
+  approx?: boolean;
 };
 
 /** Everything that will hit the user's money in the next `days` days (FR-HOME-07, HOME-03, TRX-05). */
@@ -62,7 +64,8 @@ export function useUpcoming(days = 30): Upcoming[] {
         date,
         amount: t.amount,
         walletId: t.walletId,
-        meta: 'Her ay',
+        meta: t.variable ? 'Tahmini' : 'Her ay',
+        approx: t.variable,
         href: `/recurring/${r.id}`,
         pending: r.mode === 'confirm' && date <= today,
       });

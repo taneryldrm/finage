@@ -68,6 +68,8 @@ export async function completeOnboarding(d: DB) {
         type: a.type,
         // A card's opening balance is its current debt, stored negative.
         initialBalanceMinor: card ? -value : value,
+        creditLimitMinor: card ? parseAmount(a.limit) : null,
+        availableInitialMinor: card ? parseAmount(a.available) : null,
         dueDay: card ? a.dueDay : null,
         sortOrder: order++,
       });
@@ -78,8 +80,9 @@ export async function completeOnboarding(d: DB) {
     const catIds = new Map((await tx.select({ id: categories.id, key: categories.systemKey }).from(categories)).map((c) => [c.key, c.id]));
     const today = new Date();
     for (const r of s.recurring) {
-      const amount = parseAmount(r.amount);
-      if (!amount) continue;
+      const amount = parseAmount(r.amount) ?? 0;
+      // A variable bill is worth keeping without an amount: it is entered when paid.
+      if (!amount && (!r.variable || r.serviceKey)) continue;
       const name = r.name.trim() || 'Düzenli ödeme';
       const next = toLocalDate(nextDayOfMonth(r.day, today));
       const categoryId = catIds.get(r.categoryKey) ?? null;
@@ -96,7 +99,7 @@ export async function completeOnboarding(d: DB) {
       const anchor = toLocalDate(new Date(today.getFullYear(), today.getMonth() - k, r.day));
       await tx.insert(recurringRules).values({
         id: uuidv7(),
-        template: { type: r.kind, amount, walletId: bankIds[0] ?? cashWallet.id, categoryId, merchant: name, note: null },
+        template: { type: r.kind, amount, walletId: bankIds[0] ?? cashWallet.id, categoryId, merchant: name, note: null, ...(r.variable ? { variable: true } : {}) },
         frequency: 'monthly',
         anchorDate: anchor,
         nextRunDate: next,
@@ -130,6 +133,6 @@ export async function completeOnboarding(d: DB) {
   });
   track({
     name: 'onboarding_completed',
-    props: { accounts: s.accounts.filter((a) => parseAmount(a.amount) || a.id !== CASH_ACCOUNT_ID).length, recurring: s.recurring.filter((r) => parseAmount(r.amount)).length },
+    props: { accounts: s.accounts.filter((a) => parseAmount(a.amount) || a.id !== CASH_ACCOUNT_ID).length, recurring: s.recurring.filter((r) => parseAmount(r.amount) || r.variable).length },
   });
 }

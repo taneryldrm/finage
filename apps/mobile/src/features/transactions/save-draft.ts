@@ -6,7 +6,7 @@ import type { DB } from '@/db/client';
 import { installmentPlans, recurringRules, transactions } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
 import { toLocalDate } from '@/domain/period';
-import { advance } from '@/domain/recurring';
+import { advance, type RecurringTemplate } from '@/domain/recurring';
 import { uuidv7 } from '@/lib/id';
 import { hapticSuccess } from '@/lib/haptics';
 import { useHomeTab } from '@/features/home/tab';
@@ -50,6 +50,21 @@ export async function saveDraft(d: DB, categoryName: string | undefined) {
     return;
   }
   const id = await createTransaction(d, input);
+  // Paying a variable bill: move its rule to the next occurrence and keep the real amount as next month's estimate.
+  let undoRule: (() => Promise<void>) | null = null;
+  if (s.fromRuleId) {
+    const [rule] = await d.select().from(recurringRules).where(eq(recurringRules.id, s.fromRuleId));
+    if (rule) {
+      const t = rule.template as RecurringTemplate;
+      await d
+        .update(recurringRules)
+        .set({ nextRunDate: advance(rule.nextRunDate, rule.frequency, rule.interval, rule.anchorDate), template: { ...t, amount: s.amount }, updatedAt: new Date().toISOString() })
+        .where(eq(recurringRules.id, rule.id));
+      undoRule = async () => {
+        await d.update(recurringRules).set({ nextRunDate: rule.nextRunDate, template: t }).where(eq(recurringRules.id, rule.id));
+      };
+    }
+  }
   let ruleId: string | null = null;
   if (s.repeat !== 'none' && s.kind !== 'transfer') {
     const anchor = toLocalDate(s.date);
@@ -69,6 +84,7 @@ export async function saveDraft(d: DB, categoryName: string | undefined) {
     label: 'Geri al',
     onPress: async () => {
       await softDeleteTransaction(d, id);
+      if (undoRule) await undoRule();
       // Undo must also drop the rule created with "Tekrar", or it keeps generating entries every month.
       if (ruleId) await d.update(recurringRules).set({ deletedAt: new Date().toISOString() }).where(eq(recurringRules.id, ruleId));
     },

@@ -113,7 +113,7 @@ export function DayView({ upcoming, onboarding }: { upcoming: DayUpcoming[]; onb
   );
 }
 
-type DayRow = { id: string; title: string; category: string; amount: number; type: 'expense' | 'income'; status: string; wallet: string; done: boolean; href: string };
+type DayRow = { id: string; title: string; category: string; amount: number; type: 'expense' | 'income'; status: string; wallet: string; done: boolean; href: string; approx?: boolean };
 
 type PageProps = { width: number; date: string; today: string; upcoming: DayUpcoming[]; tab: HomeTab; onTab: (t: HomeTab) => void; onboarding?: ReactNode };
 
@@ -159,7 +159,7 @@ const DayPage = memo(function DayPage({ width, date, today, upcoming, tab, onTab
       ? []
       : upcoming
           .filter((u) => u.date === date && u.kind !== 'installment')
-          .map((u) => ({ id: u.key, title: u.title, category: u.category, amount: u.amount, type: u.type, status: u.meta, wallet: u.walletName ?? 'Planlı', done: false, href: u.href }));
+          .map((u) => ({ id: u.key, title: u.title, category: u.category, amount: u.amount, type: u.type, status: u.meta, wallet: u.walletName ?? 'Planlı', done: false, href: u.href, approx: u.approx }));
 
   const sum = (rs: DayRow[]) => rs.reduce((s, r) => s + r.amount, 0);
   const tabTxs = txs.filter((r) => r.type === tab);
@@ -181,6 +181,7 @@ const DayPage = memo(function DayPage({ width, date, today, upcoming, tab, onTab
       dateLabel={r.wallet}
       category={r.category}
       amount={r.amount}
+      approx={r.approx}
       kind={r.type}
       statusLabel={r.status}
       done={r.done}

@@ -1,0 +1,1 @@
+ALTER TABLE `wallets` ADD `available_initial_minor` integer;

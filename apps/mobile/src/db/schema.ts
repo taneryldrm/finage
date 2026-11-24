@@ -44,6 +44,8 @@ export const wallets = sqliteTable('wallets', {
   currency: text('currency').notNull().default('TRY'),
   initialBalanceMinor: integer('initial_balance_minor').notNull().default(0),
   creditLimitMinor: integer('credit_limit_minor'),
+  /** Cards: available limit as entered by the user; moves with the card's transactions (banks can allow debt > limit). */
+  availableInitialMinor: integer('available_initial_minor'),
   statementDay: integer('statement_day'),
   dueDay: integer('due_day'),
   color: text('color'),

@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { DayGrid } from '@/components/day-grid';
+import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { Divider } from '@/components/divider';
 import { Icon, type IconName } from '@/components/icon';
 import { MenuRow } from '@/components/menu-row';
@@ -16,8 +16,9 @@ import { useDb } from '@/db/provider';
 import { transactions, wallets } from '@/db/schema';
 import { parseAmount } from '@/domain/money';
 import type { WalletType } from '@/domain/wallets';
+import { availableLimit, useWalletsWithBalance } from '@/features/wallets/queries';
 import { uuidv7 } from '@/lib/id';
-import { fonts, type, useTheme } from '@/theme';
+import { fonts, useTheme } from '@/theme';
 
 const TYPES: { value: WalletType; label: string; icon: IconName }[] = [
   { value: 'cash', label: 'Nakit', icon: 'nakit' },
@@ -26,6 +27,13 @@ const TYPES: { value: WalletType; label: string; icon: IconName }[] = [
   { value: 'other', label: 'Diğer', icon: 'kalem' },
 ];
 const toInput = (k: number | null | undefined) => (k ? `${Math.floor(Math.abs(k) / 100)}` : '');
+/** Like toInput but keeps 0 and negatives (an over-limit card has a negative available limit). */
+const toSignedInput = (k: number | null | undefined) => (k == null ? '' : `${k < 0 ? '-' : ''}${Math.floor(Math.abs(k) / 100)}`);
+const parseSigned = (v: string) => {
+  const neg = v.trim().startsWith('-');
+  const n = parseAmount(v.replace('-', ''));
+  return n == null ? null : neg ? -n : n;
+};
 
 /** WAL-03 — Cüzdan ekle / düzenle. */
 export default function NewWallet() {
@@ -35,36 +43,63 @@ export default function NewWallet() {
   const [kind, setKind] = useState<WalletType>('credit_card');
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
+  // Cards only: current debt and available limit, shown as of today (the stored values are back-solved on save).
+  const [debt, setDebt] = useState('');
+  const [available, setAvailable] = useState('');
+  const current = useWalletsWithBalance().find((w) => w.id === id);
+  const [loaded, setLoaded] = useState(false);
+  const [orig, setOrig] = useState({ debt: '', available: '' });
   const [statementDay, setStatementDay] = useState<number | null>(null);
   const [dueDay, setDueDay] = useState<number | null>(null);
   const [picking, setPicking] = useState<'statement' | 'due' | null>(null);
   const card = kind === 'credit_card';
 
   useEffect(() => {
-    if (!id) return;
-    d.select().from(wallets).where(eq(wallets.id, id)).then(([w]) => {
-      if (!w) return;
-      setKind(w.type);
-      setName(w.name);
-      setAmount(toInput(w.type === 'credit_card' ? w.creditLimitMinor : w.initialBalanceMinor));
-      setStatementDay(w.statementDay);
-      setDueDay(w.dueDay);
-    });
-  }, [d, id]);
+    if (!id || loaded || !current) return;
+    setLoaded(true);
+    setKind(current.type);
+    setName(current.name);
+    setAmount(toInput(current.type === 'credit_card' ? current.creditLimitMinor : current.initialBalanceMinor));
+    setStatementDay(current.statementDay);
+    setDueDay(current.dueDay);
+    if (current.type === 'credit_card') {
+      const o = { debt: toInput(Math.max(0, -current.balance)), available: toSignedInput(availableLimit(current)) };
+      setDebt(o.debt);
+      setAvailable(o.available);
+      setOrig(o);
+    }
+  }, [id, loaded, current]);
 
   const save = async () => {
     const value = parseAmount(amount) ?? 0;
     const row = {
       name: name.trim(),
       type: kind,
-      creditLimitMinor: card ? value : null,
+      creditLimitMinor: card ? value || null : null,
       statementDay: card ? statementDay : null,
       dueDay: card ? dueDay : null,
       updatedAt: new Date().toISOString(),
     };
-    // Cash/bank: the amount field is the opening balance, so editing it must update it too. Cards keep their opening debt.
-    if (id) await d.update(wallets).set(card ? row : { ...row, initialBalanceMinor: value }).where(eq(wallets.id, id));
-    else await d.insert(wallets).values({ ...row, id: uuidv7(), initialBalanceMinor: card ? 0 : value, sortOrder: Date.now() % 100000 });
+    if (card) {
+      const debtValue = parseAmount(debt) ?? 0;
+      const availValue = parseSigned(available);
+      // What the card's entries have moved so far; the stored opening values are solved so today's figures match the form.
+      const moved = current ? current.balance - current.initialBalanceMinor : 0;
+      const pending = current?.pending ?? 0;
+      // Untouched fields keep their stored values (e.g. no pinned available limit stays derived from the limit).
+      const card_ = {
+        ...row,
+        initialBalanceMinor: current && debt === orig.debt ? current.initialBalanceMinor : -debtValue - moved,
+        availableInitialMinor: current && available === orig.available ? current.availableInitialMinor : availValue == null ? null : availValue - moved - pending,
+      };
+      if (id) await d.update(wallets).set(card_).where(eq(wallets.id, id));
+      else await d.insert(wallets).values({ ...card_, id: uuidv7(), sortOrder: Date.now() % 100000 });
+      router.back();
+      return;
+    }
+    // Cash/bank: the amount field is the opening balance, so editing it must update it too.
+    if (id) await d.update(wallets).set({ ...row, initialBalanceMinor: value, availableInitialMinor: null }).where(eq(wallets.id, id));
+    else await d.insert(wallets).values({ ...row, id: uuidv7(), initialBalanceMinor: value, sortOrder: Date.now() % 100000 });
     router.back();
   };
 
@@ -102,31 +137,40 @@ export default function NewWallet() {
           suffix="₺"
           placeholder="0"
         />
+        {card ? (
+          <>
+            <TextField label="Güncel borç" value={debt} onChangeText={setDebt} keyboardType="decimal-pad" suffix="₺" placeholder="0" />
+            <TextField
+              label="Kullanılabilir limit"
+              value={available}
+              onChangeText={setAvailable}
+              keyboardType="numbers-and-punctuation"
+              suffix="₺"
+              placeholder="Banka uygulamandaki tutar"
+            />
+          </>
+        ) : null}
         <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.surface, overflow: 'hidden' }}>
           <MenuRow title="Para birimi" value="TRY" chevron={false} />
           {card ? (
             <>
               <Divider />
-              <MenuRow title="Hesap kesim günü" value={statementDay ? String(statementDay) : 'Seç'} onPress={() => setPicking(picking === 'statement' ? null : 'statement')} />
+              <MenuRow title="Hesap kesim günü" value={statementDay ? String(statementDay) : 'Seç'} onPress={() => setPicking('statement')} />
               <Divider />
-              <MenuRow title="Son ödeme günü" value={dueDay ? String(dueDay) : 'Seç'} onPress={() => setPicking(picking === 'due' ? null : 'due')} />
+              <MenuRow title="Son ödeme günü" value={dueDay ? String(dueDay) : 'Seç'} onPress={() => setPicking('due')} />
             </>
           ) : null}
         </View>
-        {card && picking ? (
-          <View style={{ gap: 8 }}>
-            <Text style={[type.meta, { color: colors.textSecondary }]}>{picking === 'statement' ? 'Hesap kesim günü' : 'Son ödeme günü'}</Text>
-            <DayGrid
-              value={picking === 'statement' ? statementDay : dueDay}
-              onChange={(v) => {
-                if (picking === 'statement') setStatementDay(v);
-                else setDueDay(v);
-                setPicking(null);
-              }}
-            />
-          </View>
-        ) : null}
       </ScrollView>
+      <DayPickerSheet
+        visible={card && picking !== null}
+        title={picking === 'statement' ? 'Hesap kesim günü' : 'Son ödeme günü'}
+        hint={picking === 'statement' ? 'Ekstren her ay bu gün kesilir.' : 'Bu günden önce hatırlatırız.'}
+        value={picking === 'statement' ? statementDay : dueDay}
+        onChange={(v) => (picking === 'statement' ? setStatementDay(v) : setDueDay(v))}
+        onClear={() => (picking === 'statement' ? setStatementDay(null) : setDueDay(null))}
+        onClose={() => setPicking(null)}
+      />
       <PrimaryButton label="Kaydet" onPress={save} disabled={!name.trim()} />
       {id ? (
         <View style={{ flexDirection: 'row' }}>

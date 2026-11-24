@@ -7,6 +7,9 @@ export type SetupAccount = {
   name: string;
   amount: string;
   dueDay: number | null;
+  /** Cards only, raw input. Kept apart: banks can let the debt run past the limit. */
+  limit: string;
+  available: string;
 };
 
 /** A recurring income/expense entered during onboarding. Rows without an amount are skipped on save. */
@@ -19,6 +22,8 @@ export type SetupRecurring = {
   serviceKey: string | null;
   amount: string;
   day: number;
+  /** Amount changes monthly: `amount` is an optional estimate and the row is kept even without one. */
+  variable: boolean;
 };
 
 // In-memory onboarding answers. Persisted to the local database at the end of onboarding.
@@ -44,7 +49,7 @@ export const useOnboarding = create<OnboardingState>((set) => ({
   name: '',
   incomeRange: null,
   payday: null,
-  accounts: [{ id: CASH_ACCOUNT_ID, type: 'cash', name: 'Nakit', amount: '', dueDay: null }],
+  accounts: [{ id: CASH_ACCOUNT_ID, type: 'cash', name: 'Nakit', amount: '', dueDay: null, limit: '', available: '' }],
   recurring: [],
   salarySuggested: false,
   firstEntry: null,

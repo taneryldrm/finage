@@ -31,10 +31,10 @@ export default function RecurringRule() {
     d
       .select()
       .from(transactions)
-      .where(and(isNull(transactions.deletedAt), eq(transactions.merchantNormalized, r?.t.merchant ?? '\u0000'), eq(transactions.amountMinor, r?.t.amount ?? -1)))
+      .where(and(isNull(transactions.deletedAt), eq(transactions.merchantNormalized, r?.t.merchant ?? '\u0000'), r?.t.variable ? undefined : eq(transactions.amountMinor, r?.t.amount ?? -1)))
       .orderBy(desc(transactions.localDate))
       .limit(3),
-    [r?.t.merchant, r?.t.amount],
+    [r?.t.merchant, r?.t.amount, r?.t.variable],
   );
   if (!r) return <View style={{ flex: 1, backgroundColor: colors.canvas }} />;
   // Drizzle queries are lazy: they only run when awaited.
@@ -45,8 +45,22 @@ export default function RecurringRule() {
   return (
     <Page>
       <TopBar title="Tekrar kuralı" />
-      <Hero value={r.t.amount} sign={r.t.type === 'income' ? 'income' : 'expense'} label={r.title} strong={FREQ_LABEL[r.frequency]} />
+      <Hero
+        value={r.t.amount}
+        sign={r.t.type === 'income' ? 'income' : 'expense'}
+        label={r.title}
+        strong={r.t.variable ? `${FREQ_LABEL[r.frequency]} · tahmini` : FREQ_LABEL[r.frequency]}
+        sub={r.t.variable ? 'Tutar her ay değişir. Ödeyince gerçek tutarı girersin.' : undefined}
+      />
       <Card>
+        <MenuRow
+          icon="nakit"
+          title="Tutar"
+          value={r.t.variable ? 'Her ay değişir' : 'Sabit'}
+          // A variable bill can't be written automatically, so switching to it also switches to "Onayla".
+          onPress={() => set({ template: { ...r.t, variable: !r.t.variable }, ...(r.t.variable ? {} : { mode: 'confirm' as const }) })}
+        />
+        <Divider />
         <MenuRow icon="tekrar" title="Sıklık" value={FREQ_LABEL[r.frequency]} onPress={() => set({ frequency: r.frequency === 'monthly' ? 'weekly' : r.frequency === 'weekly' ? 'yearly' : 'monthly' })} />
         <Divider />
         <MenuRow icon="takvim" title="Gün" value={r.frequency === 'monthly' ? `Ayın ${possessive(String(fromLocalDate(r.anchorDate).getDate()))}` : longLocal(r.nextRunDate)} chevron={false} />
@@ -55,7 +69,7 @@ export default function RecurringRule() {
         <Divider />
         <MenuRow icon="kategori" title="Kategori" value={r.category} chevron={false} />
         <Divider />
-        <MenuRow icon="oneri" title="Oluşturma" value={r.mode === 'auto' ? 'Otomatik' : 'Onayla'} onPress={() => set({ mode: r.mode === 'auto' ? 'confirm' : 'auto' })} />
+        <MenuRow icon="oneri" title="Oluşturma" value={r.mode === 'auto' ? 'Otomatik' : 'Onayla'} onPress={r.t.variable ? undefined : () => set({ mode: r.mode === 'auto' ? 'confirm' : 'auto' })} />
         <Divider />
         <MenuRow icon="kalem" title="Hatırlatma" value={`${r.remindDaysBefore} gün önce`} onPress={() => set({ remindDaysBefore: r.remindDaysBefore >= 3 ? 0 : r.remindDaysBefore + 1 })} />
         <Divider />

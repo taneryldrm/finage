@@ -14,9 +14,10 @@ export async function runRecurring(d: DB, today = toLocalDate(new Date())) {
     .from(recurringRules)
     .where(and(isNull(recurringRules.deletedAt), isNull(recurringRules.pausedAt), lte(recurringRules.nextRunDate, today)));
   for (const r of due) {
-    if (r.mode !== 'auto') continue;
-    let next = r.nextRunDate;
     const t = r.template as RecurringTemplate;
+    // Variable bills are never written automatically: the real amount is only known once paid.
+    if (r.mode !== 'auto' || t.variable) continue;
+    let next = r.nextRunDate;
     for (let i = 0; next <= today && (!r.endDate || next <= r.endDate) && i < 24; i++) {
       const date = fromLocalDate(next);
       date.setHours(9, 0);

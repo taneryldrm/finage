@@ -29,6 +29,12 @@ const minus = (c: string) =>
 const plus = (c: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><path fill="${c}" d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></svg>`;
 
+const refresh = (c: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><path fill="${c}" d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"/></svg>`;
+
+/** Custom click action handled in task-handler.tsx: re-reads the data and redraws the widget. */
+export const REFRESH_ACTION = 'REFRESH';
+
 const URI = { voice: 'finage://ask?voice=1', expense: 'finage://add?kind=expense', income: 'finage://add?kind=income' };
 
 function Pill({ label, icon, uri, t }: { label: string; icon: string; uri: string; t: Palette }) {
@@ -68,21 +74,32 @@ function Row({ tx, t, last }: { tx: WidgetTx; t: Palette; last: boolean }) {
  * the app: Gider (left) / Gelir (right) open the quick-entry sheet, the microphone (center) opens Finage'a Sor
  * listening at once. The card lists the latest entries; `rows` follows the widget's height.
  */
-export function QuickAddWidget({ summary, scheme, rows }: { summary: WidgetSummary; scheme: 'light' | 'dark'; rows: number }) {
+export function QuickAddWidget({ summary, scheme, rows, at }: { summary: WidgetSummary; scheme: 'light' | 'dark'; rows: number; at: string }) {
   const t = THEMES[scheme];
   const recent = summary.hidden ? [] : summary.recent.slice(0, rows);
   return (
     <FlexWidget
       style={{ height: 'match_parent', width: 'match_parent', flexDirection: 'column', padding: 16, flexGap: 12, borderRadius: 28, backgroundColor: t.bg }}>
       {/* header */}
-      <FlexWidget clickAction="OPEN_APP" style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 8 }}>
-          <SvgWidget svg={mark(t.brand)} style={{ width: 16, height: 18 }} />
-          <TextWidget text="Finage" style={{ fontSize: 15, fontFamily: FONT.semibold, color: t.text }} />
+      <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', flexGap: 10 }}>
+        <FlexWidget clickAction="OPEN_APP" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <FlexWidget style={{ flexDirection: 'column' }}>
+            <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 8 }}>
+              <SvgWidget svg={mark(t.brand)} style={{ width: 16, height: 18 }} />
+              <TextWidget text="Finage" style={{ fontSize: 15, fontFamily: FONT.semibold, color: t.text }} />
+            </FlexWidget>
+            <TextWidget text={`Güncellendi ${at}`} style={{ fontSize: 10, fontFamily: FONT.regular, color: t.sub, marginTop: 2 }} />
+          </FlexWidget>
+          <FlexWidget style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
+            <TextWidget text="Bugün harcanan" style={{ fontSize: 11, fontFamily: FONT.regular, color: t.sub }} />
+            <TextWidget text={summary.hidden ? '••••' : (summary.spent ?? '0 ₺')} style={{ fontSize: 17, fontFamily: FONT.bold, color: t.text }} />
+          </FlexWidget>
         </FlexWidget>
-        <FlexWidget style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-          <TextWidget text="Bugün harcanan" style={{ fontSize: 11, fontFamily: FONT.regular, color: t.sub }} />
-          <TextWidget text={summary.hidden ? '••••' : (summary.spent ?? '0 ₺')} style={{ fontSize: 17, fontFamily: FONT.bold, color: t.text }} />
+        {/* Yenile: redraws from the local database (e.g. after an entry made while the widget was idle). */}
+        <FlexWidget
+          clickAction={REFRESH_ACTION}
+          style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: t.pill }}>
+          <SvgWidget svg={refresh(t.text)} style={{ width: 18, height: 18 }} />
         </FlexWidget>
       </FlexWidget>
 
@@ -123,8 +140,9 @@ export const rowsFor = (height: number) => (height >= 300 ? 4 : height >= 250 ? 
 
 export const renderQuickAdd = (summary: WidgetSummary, height: number) => {
   const rows = rowsFor(height);
+  const at = new Date().toTimeString().slice(0, 5);
   return {
-    light: <QuickAddWidget summary={summary} scheme="light" rows={rows} />,
-    dark: <QuickAddWidget summary={summary} scheme="dark" rows={rows} />,
+    light: <QuickAddWidget summary={summary} scheme="light" rows={rows} at={at} />,
+    dark: <QuickAddWidget summary={summary} scheme="dark" rows={rows} at={at} />,
   };
 };

@@ -12,6 +12,8 @@ export type TransactionRowProps = {
   dateAccent?: boolean;
   category: string;
   amount: Kurus;
+  /** Estimate only (variable bills): shown as "~1.250", or "Değişken" when there is no estimate yet. */
+  approx?: boolean;
   kind: 'expense' | 'income';
   statusLabel: string;
   done: boolean;
@@ -46,8 +48,14 @@ export function TransactionRow(p: TransactionRowProps) {
       </View>
       <View style={{ gap: 4, alignItems: 'flex-end' }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-          <Text style={[type.rowAmount, { color: p.kind === 'income' ? colors.income : colors.textPrimary }]}>{whole}</Text>
-          <Text style={[type.rowCents, { color: colors.textSecondary }]}>{fraction}</Text>
+          {p.approx && !p.amount ? (
+            <Text style={[type.rowAmount, { color: colors.textSecondary }]}>Değişken</Text>
+          ) : (
+            <>
+              <Text style={[type.rowAmount, { color: p.kind === 'income' ? colors.income : colors.textPrimary }]}>{p.approx ? `~${whole}` : whole}</Text>
+              <Text style={[type.rowCents, { color: colors.textSecondary }]}>{fraction}</Text>
+            </>
+          )}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={[type.meta, { color: colors.textSecondary }]}>{p.statusLabel}</Text>

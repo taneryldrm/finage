@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
 import { Group } from '@/components/group';
 import { Hero } from '@/components/hero';
@@ -10,7 +11,9 @@ import { TopBar } from '@/components/top-bar';
 import { ASSET_GROUPS, STOCK_COLOR, TYPE_ICON, formatQty, pct } from '@/domain/assets';
 import { formatMoney } from '@/domain/money';
 import { MONTHS_SHORT } from '@/domain/period';
+import { syncPrices } from '@/features/assets/price-sync';
 import { useAssets } from '@/features/assets/queries';
+import { useDb } from '@/db/provider';
 import { type, useTheme } from '@/theme';
 
 const lira = (k: number) => formatMoney(k, { cents: false });
@@ -18,9 +21,18 @@ const lira = (k: number) => formatMoney(k, { cents: false });
 /** AST-01 — Varlıklar. */
 export default function Assets() {
   const { colors } = useTheme();
+  const d = useDb();
   const list = useAssets();
+  const [syncing, setSyncing] = useState(false);
+  const refresh = () => {
+    setSyncing(true);
+    syncPrices(d, { force: true }).finally(() => setSyncing(false));
+  };
+  // Opening the screen fetches current prices, so profit/loss reflects today's rates.
+  useEffect(refresh, [d]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = list.reduce((s, a) => s + a.value, 0);
   const pnl = list.reduce((s, a) => s + a.pnl, 0);
+  const cost = list.reduce((s, a) => s + a.cost, 0);
 
   // Allocation: stocks get their own color inside "Fon ve hisse" (Figma legend: Altın, Fon, Döviz, Kripto, Hisse).
   const slices = [
@@ -43,7 +55,7 @@ export default function Assets() {
         value={total}
         label="Bugün"
         strong="Toplam varlık"
-        sub={list.length ? `${pnl >= 0 ? '+' : '−'}${lira(Math.abs(pnl))} kâr` : 'Altın, döviz, fon, hisse ve kripto'}
+        sub={list.length ? `${pnl >= 0 ? '+' : '−'}${lira(Math.abs(pnl))} ${pnl >= 0 ? 'kâr' : 'zarar'} · ${pct(cost ? (pnl / cost) * 100 : 0)}` : 'Altın, döviz, fon, hisse ve kripto'}
         subColor={list.length ? (pnl >= 0 ? colors.income : colors.brandStrong) : undefined}
       />
       {slices.length ? (
@@ -77,18 +89,22 @@ export default function Assets() {
                 title={a.name}
                 meta={`${formatQty(a.qty)} ${a.unitLabel}`}
                 value={lira(a.value)}
-                subValue={pct(a.pnlPct)}
+                subValue={`${a.pnl >= 0 ? '+' : '−'}${lira(Math.abs(a.pnl))} · ${pct(a.pnlPct)}`}
+                subValueColor={a.pnl > 0 ? colors.income : a.pnl < 0 ? colors.brandStrong : undefined}
                 onPress={() => router.push({ pathname: '/assets/[id]', params: { id: a.id } })}
               />
             ))}
           </Group>
         );
       })}
-      {asOf ? (
-        <Text style={[type.meta, { color: colors.textSecondary, textAlign: 'center' }]}>
-          Son güncelleme: {new Date(asOf).getDate()} {MONTHS_SHORT[new Date(asOf).getMonth()]}{' '}
-          {new Date(asOf).toTimeString().slice(0, 5)}
-        </Text>
+      {list.length ? (
+        <Pressable accessibilityRole="button" onPress={refresh} disabled={syncing} hitSlop={8} style={{ alignSelf: 'center' }}>
+          <Text style={[type.meta, { color: colors.textSecondary, textAlign: 'center' }]}>
+            {syncing
+              ? 'Fiyatlar güncelleniyor…'
+              : `${asOf ? `Son güncelleme: ${new Date(asOf).getDate()} ${MONTHS_SHORT[new Date(asOf).getMonth()]} ${new Date(asOf).toTimeString().slice(0, 5)} · ` : ''}Yenile`}
+          </Text>
+        </Pressable>
       ) : null}
     </Page>
   );

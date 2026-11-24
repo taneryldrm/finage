@@ -12,6 +12,7 @@ type Props = {
   namePlaceholder?: string;
   caption?: string;
   amount: string;
+  amountPlaceholder?: string;
   onAmountChange: (v: string) => void;
   autoFocusAmount?: boolean;
   onRemove?: () => void;
@@ -19,7 +20,7 @@ type Props = {
 };
 
 /** Onboarding setup row: icon · name · amount ₺ · remove, with an optional footer (day picker etc.). */
-export function SetupRow({ icon, name, onNameChange, namePlaceholder, caption, amount, onAmountChange, autoFocusAmount, onRemove, footer }: Props) {
+export function SetupRow({ icon, name, onNameChange, namePlaceholder, caption, amount, amountPlaceholder, onAmountChange, autoFocusAmount, onRemove, footer }: Props) {
   const { colors } = useTheme();
   return (
     <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.surface, padding: 12, gap: 10 }}>
@@ -47,7 +48,7 @@ export function SetupRow({ icon, name, onNameChange, namePlaceholder, caption, a
           <TextInput
             value={amount}
             onChangeText={onAmountChange}
-            placeholder="0"
+            placeholder={amountPlaceholder ?? '0'}
             placeholderTextColor={colors.textSecondary}
             selectionColor={colors.brand}
             keyboardType="decimal-pad"
@@ -68,15 +69,37 @@ export function SetupRow({ icon, name, onNameChange, namePlaceholder, caption, a
 }
 
 /** Small pill used inside a row footer ("Her ayın 5'i", "Son ödeme: seç"). */
-export function FooterPill({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
+export function FooterPill({ label, active, onPress, icon = 'takvim' }: { label: string; active?: boolean; onPress: () => void; icon?: IconName }) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9999, borderWidth: 1, borderColor: active ? colors.textPrimary : colors.borderSubtle }}>
-      <Icon name="takvim" size={14} color={colors.textSecondary} />
+      <Icon name={icon} size={14} color={active ? colors.textPrimary : colors.textSecondary} />
       <Text style={[type.meta, { color: colors.textPrimary }]}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** Labelled small amount input used in a row footer ("Limit", "Kullanılabilir limit"). Takes half the row. */
+export function FooterAmount({ label, value, onChange, placeholder = '0' }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, gap: 4 }}>
+      <Text style={[type.meta, { color: colors.textSecondary }]}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 36, borderRadius: 10, backgroundColor: colors.canvas }}>
+        <TextInput
+          value={value}
+          onChangeText={onChange}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textSecondary}
+          selectionColor={colors.brand}
+          keyboardType="decimal-pad"
+          style={{ flex: 1, textAlign: 'right', fontFamily: fonts.semibold, fontSize: 14, color: colors.textPrimary, padding: 0 }}
+        />
+        <Text style={[type.note, { color: colors.textSecondary }]}>₺</Text>
+      </View>
+    </View>
   );
 }

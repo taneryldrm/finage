@@ -1,17 +1,18 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
-import { DayGrid } from '@/components/day-grid';
+import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { PrimaryButton } from '@/components/primary-button';
 import { Screen } from '@/components/screen';
 import { SectionLabel } from '@/components/section-label';
 import { StepHeader } from '@/components/step-header';
 import { BANKS, CARDS, dayOfMonthLabel } from '@/features/onboarding/presets';
-import { FooterPill, SetupRow } from '@/features/onboarding/setup-row';
+import { FooterAmount, FooterPill, SetupRow } from '@/features/onboarding/setup-row';
 import { CASH_ACCOUNT_ID, useOnboarding, type SetupAccount } from '@/features/onboarding/store';
 import { uuidv7 } from '@/lib/id';
+import { useKeyboardVisible } from '@/lib/use-keyboard';
 import { fonts, type, useTheme } from '@/theme';
 
 const OTHER = 'Diğer';
@@ -24,13 +25,14 @@ export default function Accounts() {
   const [pickingDue, setPickingDue] = useState<string | null>(null);
   const [lastAdded, setLastAdded] = useState<string | null>(null);
   const next = () => router.push('/onboarding/recurring');
+  const keyboard = useKeyboardVisible();
 
   const patch = (id: string, p: Partial<SetupAccount>) => set({ accounts: accounts.map((a) => (a.id === id ? { ...a, ...p } : a)) });
   const remove = (id: string) => set({ accounts: accounts.filter((a) => a.id !== id) });
   const add = (type: 'bank' | 'credit_card', name: string) => {
     const id = uuidv7();
     setLastAdded(id);
-    set({ accounts: [...accounts, { id, type, name: name === OTHER ? '' : name, amount: '', dueDay: null }] });
+    set({ accounts: [...accounts, { id, type, name: name === OTHER ? '' : name, amount: '', dueDay: null, limit: '', available: '' }] });
   };
 
   const used = new Set(accounts.map((a) => a.name));
@@ -84,21 +86,16 @@ export default function Accounts() {
               autoFocusAmount={a.id === lastAdded && !!a.name}
               onRemove={() => remove(a.id)}
               footer={
-                <View style={{ gap: 8 }}>
+                <View style={{ gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <FooterAmount label="Kart limiti" value={a.limit} onChange={(v) => patch(a.id, { limit: v })} />
+                    <FooterAmount label="Kullanılabilir limit" value={a.available} onChange={(v) => patch(a.id, { available: v })} />
+                  </View>
                   <FooterPill
                     label={a.dueDay ? `Son ödeme: ${dayOfMonthLabel(a.dueDay)}` : 'Son ödeme günü (isteğe bağlı)'}
                     active={pickingDue === a.id}
-                    onPress={() => setPickingDue(pickingDue === a.id ? null : a.id)}
+                    onPress={() => setPickingDue(a.id)}
                   />
-                  {pickingDue === a.id ? (
-                    <DayGrid
-                      value={a.dueDay}
-                      onChange={(dd) => {
-                        patch(a.id, { dueDay: dd });
-                        setPickingDue(null);
-                      }}
-                    />
-                  ) : null}
                 </View>
               }
             />
@@ -109,7 +106,17 @@ export default function Accounts() {
             ))}
           </View>
         </ScrollView>
-        <PrimaryButton label="Devam" onPress={next} />
+        {/* While typing, the button sits right above the keyboard: it first closes the keyboard, so the next field can be filled. */}
+        <PrimaryButton label={keyboard ? 'Tamam' : 'Devam'} onPress={keyboard ? Keyboard.dismiss : next} />
+        <DayPickerSheet
+          visible={pickingDue !== null}
+          title="Son ödeme günü"
+          hint="Kart borcunu bu günden önce hatırlatırız."
+          value={accounts.find((a) => a.id === pickingDue)?.dueDay ?? null}
+          onChange={(dd) => pickingDue && patch(pickingDue, { dueDay: dd })}
+          onClear={() => pickingDue && patch(pickingDue, { dueDay: null })}
+          onClose={() => setPickingDue(null)}
+        />
       </Screen>
     </KeyboardAvoidingView>
   );
