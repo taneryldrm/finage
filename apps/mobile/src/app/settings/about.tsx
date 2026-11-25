@@ -1,6 +1,8 @@
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
+import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
 import { Card } from '@/components/group';
 import { Divider } from '@/components/divider';
@@ -21,9 +23,12 @@ export default function About() {
     <Page>
       <TopBar title="Hakkında" />
       <View style={{ alignItems: 'center', gap: 6, paddingTop: 20, paddingBottom: 10 }}>
-        <Logo size={30} />
+        {/* Debug builds only: long-press loads the store-screenshot demo data (src/app/dev/store-demo.tsx). */}
+        <Pressable disabled={!__DEV__} onLongPress={__DEV__ ? () => router.push('/dev/store-demo' as Href) : undefined} delayLongPress={800}>
+          <Logo size={30} />
+        </Pressable>
         <Text style={[type.note, { color: colors.textSecondary }]}>
-          Sürüm {Constants.expoConfig?.version} ({Constants.expoConfig?.ios?.buildNumber ?? '1'})
+          Sürüm {Application.nativeApplicationVersion ?? Constants.expoConfig?.version} ({Application.nativeBuildVersion ?? '–'})
         </Text>
       </View>
       <Card>

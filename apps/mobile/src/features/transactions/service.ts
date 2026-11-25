@@ -4,6 +4,7 @@ import type { DB } from '@/db/client';
 import { categories, installmentPlans, merchantRules, profile, transactions, wallets } from '@/db/schema';
 import type { Kurus } from '@/domain/money';
 import { fromLocalDate, periodKey, toLocalDate } from '@/domain/period';
+import { maybeRequestReview } from '@/features/review/request-review';
 import { track } from '@/lib/analytics';
 import { uuidv7 } from '@/lib/id';
 
@@ -38,14 +39,15 @@ export async function createTransaction(d: DB, t: NewTransaction) {
     periodKey: periodKey(t.date, me?.msd ?? 1),
     source: t.source,
   });
-  trackCreated(t);
+  trackCreated(d, t);
   return id;
 }
 
-/** WAL / AI-share metrics (docs/12 §9): user-entered records only, no amounts or text. */
-function trackCreated(t: NewTransaction, installments?: number) {
+/** WAL / AI-share metrics (docs/12 §9): user-entered records only, no amounts or text. Also the rating-prompt trigger. */
+function trackCreated(d: DB, t: NewTransaction, installments?: number) {
   if (t.source === 'recurring' || t.source === 'import') return;
   track({ name: 'transaction_created', props: { kind: t.kind, method: t.source, ...(installments ? { installments } : {}) } });
+  void maybeRequestReview(d, 'entries');
 }
 
 export async function softDeleteTransaction(d: DB, id: string) {
@@ -160,7 +162,7 @@ export async function createInstallments(d: DB, t: NewTransaction, count: number
       });
     }
   });
-  trackCreated(t, count);
+  trackCreated(d, t, count);
   return planId;
 }
 

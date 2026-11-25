@@ -7,10 +7,12 @@ import { HeroAmount } from '@/components/amount';
 import { BarChart } from '@/components/bar-chart';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
+import { useDb } from '@/db/provider';
 import { buildWeeklyDigest, weekStart } from '@/domain/insights';
 import { addDaysLocal, fromLocalDate, MONTHS_SHORT } from '@/domain/period';
 import { useTxLite } from '@/features/coach/use-tx-lite';
 import { useIsPremium } from '@/features/premium/store';
+import { maybeRequestReview } from '@/features/review/request-review';
 import { fonts, type, useTheme } from '@/theme';
 
 const num = (k: number) => Math.round(k / 100).toLocaleString('tr-TR');
@@ -19,6 +21,7 @@ const num = (k: number) => Math.round(k / 100).toLocaleString('tr-TR');
 export default function Weekly() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const d = useDb();
   const txs = useTxLite();
   // The digest (Monday 09:00 notification) summarizes the last completed week, not the one that just started.
   const now = new Date();
@@ -34,7 +37,12 @@ export default function Weekly() {
   const range = s.getMonth() === e.getMonth() ? `${s.getDate()}–${e.getDate()} ${MONTHS_SHORT[e.getMonth()]}` : `${s.getDate()} ${MONTHS_SHORT[s.getMonth()]} – ${e.getDate()} ${MONTHS_SHORT[e.getMonth()]}`;
 
   if (!card) return null;
-  const next = () => (!locked && i < cards.length - 1 ? setI(i + 1) : router.back());
+  // Closing a digest the user has just read is one of the two rating-prompt triggers (features/review).
+  const close = () => {
+    router.back();
+    void maybeRequestReview(d, 'weekly_digest');
+  };
+  const next = () => (!locked && i < cards.length - 1 ? setI(i + 1) : close());
 
   return (
     <Pressable onPress={next} style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 34), gap: 24 }}>
@@ -47,7 +55,7 @@ export default function Weekly() {
         <Text style={[type.note, { color: colors.textSecondary }]}>
           {range} haftan · {i + 1}/{cards.length}
         </Text>
-        <Pressable hitSlop={12} onPress={() => router.back()}>
+        <Pressable hitSlop={12} onPress={close}>
           <Icon name="kapat" size={20} color={colors.textPrimary} />
         </Pressable>
       </View>

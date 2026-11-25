@@ -19,6 +19,8 @@ export const SETTING_DEFAULTS = {
   notif_fired: {} as Record<string, string>,
   /** Coach lens ratings: `${categoryKey}:${periodFrom}` → 1 (useful) / -1 (not useful). */
   lens_feedback: {} as Record<string, number>,
+  /** In-app rating prompt (features/review): when the OS sheet was last requested. */
+  review_prompt: { lastAt: null as string | null },
 };
 type Key = keyof typeof SETTING_DEFAULTS;
 

@@ -2,16 +2,23 @@
   "expo": {
     "name": "Finage",
     "slug": "finage",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "finage",
     "userInterfaceStyle": "automatic",
+    "locales": {
+      "tr": "./locales/tr.json"
+    },
     "ios": {
       "bundleIdentifier": "com.finage.app",
       "supportsTablet": false,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "tr",
+        "CFBundleLocalizations": [
+          "tr"
+        ]
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
@@ -122,6 +129,7 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/with-turkish-locale",
       [
         "expo-splash-screen",
         {

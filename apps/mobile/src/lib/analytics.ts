@@ -17,7 +17,8 @@ export type AnalyticsEvent =
   | { name: 'subscribed'; props: { plan: 'yearly' | 'monthly'; trial: boolean } }
   | { name: 'purchase_restored' }
   | { name: 'insight_shown'; props: { kind: string } }
-  | { name: 'insight_actioned'; props: { kind: string; action: string } };
+  | { name: 'insight_actioned'; props: { kind: string; action: string } }
+  | { name: 'review_requested'; props: { trigger: 'entries' | 'weekly_digest' } };
 
 const KEY = process.env.EXPO_PUBLIC_POSTHOG_KEY;
 const HOST = 'https://eu.i.posthog.com';
