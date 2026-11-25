@@ -70,6 +70,12 @@ export async function seedStoreDemo(d: DB, now = new Date()) {
       { id: S.netflix, name: 'Netflix', serviceKey: 'netflix', merchantNormalized: 'Netflix', amountMinor: NETFLIX, cycle: 'monthly', nextRenewalDate: nextOn(7), status: 'active', walletId: W.card, categoryId: cat('subscriptions') },
       { id: S.spotify, name: 'Spotify', serviceKey: 'spotify', merchantNormalized: 'Spotify', amountMinor: SPOTIFY, cycle: 'monthly', nextRenewalDate: nextOn(19), status: 'active', walletId: W.card, categoryId: cat('subscriptions') },
     ]);
+    // Other regular merchants (rent, groceries, coffee…) would show up under "Bulduklarım" as subscription
+    // suggestions; mark them dismissed, as a real user would, so the screen shows only the two subscriptions.
+    const regular = [...new Set(plan.filter((r) => r.type === 'expense' && !r.subscription && !r.installmentNo).map((r) => r.merchant))];
+    await tx.insert(subscriptions).values(
+      regular.map((name) => ({ id: uuidv7(), name, merchantNormalized: name, amountMinor: 0, cycle: 'monthly' as const, nextRenewalDate: nextOn(1), status: 'ignored' as const })),
+    );
     await tx.insert(subscriptionPrices).values([
       { id: uuidv7(), subscriptionId: S.netflix, amountMinor: NETFLIX_OLD, effectiveDate: date(MONTHS_BACK, 7) },
       { id: uuidv7(), subscriptionId: S.netflix, amountMinor: NETFLIX, effectiveDate: date(NETFLIX_RAISE_BACK, 7) },
@@ -126,11 +132,12 @@ export async function seedStoreDemo(d: DB, now = new Date()) {
 
     // Portfolio (assets screenshot): bought a year ago, monthly price history up to yesterday.
     const A: [string, 'gold' | 'fx' | 'fund' | 'stock', string, 'gram' | 'piece' | 'share', number, number, number][] = [
-      ['XAU_GRAM', 'gold', 'Gram altın', 'gram', 20, 290_000, 410_000],
-      ['XAU_CEYREK', 'gold', 'Çeyrek altın', 'piece', 2, 480_000, 680_000],
-      ['USD', 'fx', 'Dolar', 'piece', 800, 3_400, 4_250],
-      ['TEFAS:AFT', 'fund', 'AFT', 'share', 1_500, 2_900, 3_700],
-      ['BIST:THYAO', 'stock', 'THYAO', 'share', 40, 29_000, 32_500],
+      // Live price sync replaces `last` within minutes, so buy prices sit below Nov 2026 market prices (all in profit).
+      ['XAU_GRAM', 'gold', 'Gram altın', 'gram', 20, 440_000, 570_000],
+      ['XAU_CEYREK', 'gold', 'Çeyrek altın', 'piece', 2, 710_000, 917_000],
+      ['USD', 'fx', 'Dolar', 'piece', 800, 4_230, 5_050],
+      ['TEFAS:AFT', 'fund', 'AFT', 'share', 1_500, 65, 80],
+      ['BIST:THYAO', 'stock', 'THYAO', 'share', 40, 29_000, 31_900],
     ];
     for (const [code, type, name, unit, qty, buy, last] of A) {
       const id = uuidv7();
