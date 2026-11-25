@@ -16,6 +16,7 @@ import { askText } from '@/features/prompt/store';
 import { categories, transactions } from '@/db/schema';
 import { uuidv7 } from '@/lib/id';
 import { useTheme } from '@/theme';
+import { categoryIcon } from '@/domain/categories';
 
 const SYSTEM_HIDDEN = ['adjustment', 'transfer', 'goal_contribution'];
 
@@ -94,13 +95,13 @@ export default function Categories() {
       />
       <Group title={kind === 'expense' ? 'Gider' : 'Gelir'} count={String(visible.length)}>
         {visible.map((c) => (
-          <ListRow key={c.id} icon="kategori" title={c.name} meta={`${n(c.id)} işlem`} onPress={() => options(c)} />
+          <ListRow key={c.id} icon={categoryIcon(c.systemKey)} title={c.name} meta={`${n(c.id)} işlem`} onPress={() => options(c)} />
         ))}
       </Group>
       {hidden.length ? (
         <Group title="Gizli" count={String(hidden.length)}>
           {hidden.map((c) => (
-            <ListRow key={c.id} icon="kategori" title={c.name} meta="Gizli · seçicilerde görünmez" value="Göster" valueColor={colors.brandStrong} onPress={() => toggleHidden(c.id, false)} />
+            <ListRow key={c.id} icon={categoryIcon(c.systemKey)} title={c.name} meta="Gizli · seçicilerde görünmez" value="Göster" valueColor={colors.brandStrong} onPress={() => toggleHidden(c.id, false)} />
           ))}
         </Group>
       ) : null}

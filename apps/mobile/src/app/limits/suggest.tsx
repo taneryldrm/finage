@@ -17,6 +17,7 @@ import { formatMoney } from '@/domain/money';
 import { useCategoryAverages, useExpenseCategories, useLimits } from '@/features/limits/queries';
 import { uuidv7 } from '@/lib/id';
 import { type, useTheme } from '@/theme';
+import { categoryIcon } from '@/domain/categories';
 
 const lira = (k: number) => formatMoney(k, { cents: false });
 const up100 = (k: number) => Math.ceil(k / 10000) * 10000;
@@ -69,7 +70,7 @@ export default function LimitSuggest() {
       {items.length ? (
         <Group title="Finage önerisi" count={`${items.length} kategori`}>
           {items.map((x) => (
-            <ListRow key={x.c.id} icon="kategori" title={x.c.name} meta={x.spent * 1.1 > x.avg * 0.95 ? `Bu dönem şimdiden ${lira(x.spent)} · 3 ay ort. ${lira(x.avg)}` : `3 ay ortalaması: ${lira(x.avg)}`} value={lira(x.s)} subValue={x.avg - x.s > 0 ? `−${lira(x.avg - x.s)}` : undefined} />
+            <ListRow key={x.c.id} icon={categoryIcon(x.c.systemKey)} title={x.c.name} meta={x.spent * 1.1 > x.avg * 0.95 ? `Bu dönem şimdiden ${lira(x.spent)} · 3 ay ort. ${lira(x.avg)}` : `3 ay ortalaması: ${lira(x.avg)}`} value={lira(x.s)} subValue={x.avg - x.s > 0 ? `−${lira(x.avg - x.s)}` : undefined} />
           ))}
         </Group>
       ) : (

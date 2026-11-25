@@ -18,7 +18,7 @@ for plat, W, H, top in [('android', 1080, 1920, 0), ('ios', 1320, 2868, 26)]:
   for name, (l1, l2) in heads.items():
     sw = 907 * k                      # screenshot width = frame inner width
     s = sw / 1220                     # raw Xiaomi screenshot is 1220×2712
-    crop_top, crop_bot = 126, 72      # status bar / gesture pill
+    crop_top, crop_bot = 78, 72       # status bar / gesture pill (emulator magaza_telefon at 1220x2712, 520 dpi; the Xiaomi needs 126)
     vis_h = (2712 - crop_top - crop_bot) * s
     html = f'''<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face {{ font-family: P; src: url(poppins.ttf); }}

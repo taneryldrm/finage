@@ -15,6 +15,7 @@ import { MONTHS, MONTHS_SHORT, toLocalDate } from '@/domain/period';
 import { useRangeTx } from '@/features/reports/queries';
 import { useTheme } from '@/theme';
 import { useIsPremium } from '@/features/premium/store';
+import { categoryIcon } from '@/domain/categories';
 
 type Range = 'month' | '6m' | 'year';
 const lira = (k: number) => formatMoney(k, { cents: false });
@@ -83,7 +84,7 @@ export default function Reports() {
             ...top.map((c) => (
               <ListRow
                 key={c.name}
-                icon="kategori"
+                icon={categoryIcon(c.key)}
                 title={c.name}
                 meta={`${c.n} işlem`}
                 value={lira(c.s)}
